@@ -1,0 +1,319 @@
+package main
+
+import (
+	"crypto/subtle"
+	"embed"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed web
+var webFS embed.FS
+
+type failInfo struct {
+	count int
+	until time.Time
+}
+
+type App struct {
+	mu       sync.RWMutex
+	cfg      *Config
+	sessions map[string]time.Time
+	fails    map[string]*failInfo
+	static   http.Handler
+	index    []byte
+}
+
+func newApp(cfg *Config) *App {
+	sub, _ := fs.Sub(webFS, "web")
+	idx, _ := fs.ReadFile(sub, "index.html")
+	bp := "/" + cfg.BasePath
+	idx = []byte(strings.NewReplacer("__BP__", bp, "__V__", Version).Replace(string(idx)))
+	return &App{
+		cfg:      cfg,
+		sessions: map[string]time.Time{},
+		fails:    map[string]*failInfo{},
+		static:   http.FileServer(http.FS(sub)),
+		index:    idx,
+	}
+}
+
+func serve() {
+	cfg, err := loadConfig()
+	if err != nil {
+		log.Fatalf("cannot read %s: %v\nRun: gordan-manage init", configPath(), err)
+	}
+	app := newApp(cfg)
+	startSampler()
+	loadShares()
+	srv := &http.Server{
+		Addr:              fmt.Sprintf(":%d", cfg.Port),
+		Handler:           app,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          log.New(io.Discard, "", 0),
+	}
+	if cfg.TLS {
+		crt, key, err := ensureCert(cfg)
+		if err != nil {
+			log.Fatalf("certificate: %v", err)
+		}
+		log.Printf("Gordan Manage Panel %s listening on https://0.0.0.0:%d/%s/", Version, cfg.Port, cfg.BasePath)
+		log.Fatal(srv.ListenAndServeTLS(crt, key))
+	}
+	log.Printf("Gordan Manage Panel %s listening on http://0.0.0.0:%d/%s/", Version, cfg.Port, cfg.BasePath)
+	log.Fatal(srv.ListenAndServe())
+}
+
+func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	prefix := "/" + a.cfg.BasePath
+	p := r.URL.Path
+	if p == prefix {
+		http.Redirect(w, r, prefix+"/", http.StatusFound)
+		return
+	}
+	if !strings.HasPrefix(p, prefix+"/") {
+		http.NotFound(w, r)
+		return
+	}
+	sub := strings.TrimPrefix(p, prefix)
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+	switch {
+	case sub == "/":
+		h.Set("Content-Type", "text/html; charset=utf-8")
+		h.Set("Cache-Control", "no-store")
+		w.Write(a.index)
+	case strings.HasPrefix(sub, "/static/"):
+		h.Set("Cache-Control", "public, max-age=3600")
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = strings.TrimPrefix(sub, "/static")
+		a.static.ServeHTTP(w, r2)
+	case strings.HasPrefix(sub, "/s/"):
+		a.handleShare(w, r, sub)
+	case strings.HasPrefix(sub, "/api/"):
+		a.handleAPI(w, r, strings.TrimPrefix(sub, "/api/"))
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// ---------------------------------------------------------------- auth
+
+func clientIP(r *http.Request) string {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return h
+}
+
+func (a *App) cookieName() string { return "gm_session" }
+
+func (a *App) authed(r *http.Request) bool {
+	c, err := r.Cookie(a.cookieName())
+	if err != nil {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	exp, ok := a.sessions[c.Value]
+	if !ok {
+		return false
+	}
+	if time.Now().After(exp) {
+		delete(a.sessions, c.Value)
+		return false
+	}
+	return true
+}
+
+func (a *App) newSession(w http.ResponseWriter) {
+	tok := randHex(32)
+	a.mu.Lock()
+	exp := time.Now().Add(time.Duration(a.cfg.SessionHours) * time.Hour)
+	a.sessions[tok] = exp
+	for k, v := range a.sessions { // drop expired ones
+		if time.Now().After(v) {
+			delete(a.sessions, k)
+		}
+	}
+	tls := a.cfg.TLS
+	a.mu.Unlock()
+	http.SetCookie(w, &http.Cookie{
+		Name: a.cookieName(), Value: tok, Path: "/" + a.cfg.BasePath, Expires: exp,
+		HttpOnly: true, Secure: tls, SameSite: http.SameSiteStrictMode,
+	})
+}
+
+func (a *App) login(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost || r.Header.Get("X-Requested-With") != "gordan" {
+		writeErr(w, 403, "csrf")
+		return
+	}
+	ip := clientIP(r)
+	a.mu.Lock()
+	fi := a.fails[ip]
+	if fi != nil && time.Now().Before(fi.until) {
+		a.mu.Unlock()
+		writeErr(w, 429, "locked")
+		return
+	}
+	cfg := *a.cfg
+	a.mu.Unlock()
+
+	var in struct{ Username, Password string }
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	okPass := cfg.checkPassword(in.Password)
+	okUser := subtle.ConstantTimeCompare([]byte(in.Username), []byte(cfg.Username)) == 1
+	if !(okPass && okUser) {
+		a.mu.Lock()
+		if a.fails[ip] == nil {
+			if len(a.fails) > 2000 {
+				a.fails = map[string]*failInfo{}
+			}
+			a.fails[ip] = &failInfo{}
+		}
+		f := a.fails[ip]
+		f.count++
+		if f.count >= 5 {
+			f.count = 0
+			f.until = time.Now().Add(10 * time.Minute)
+		}
+		a.mu.Unlock()
+		time.Sleep(400 * time.Millisecond)
+		writeErr(w, 401, "invalid")
+		return
+	}
+	a.mu.Lock()
+	delete(a.fails, ip)
+	a.mu.Unlock()
+	a.newSession(w)
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+var unitRe = regexp.MustCompile(`^[a-zA-Z0-9@:._\-\\]+\.(service|socket|timer)$`)
+var userRe = regexp.MustCompile(`^[A-Za-z0-9_.\-]{3,32}$`)
+
+func (a *App) handleAPI(w http.ResponseWriter, r *http.Request, name string) {
+	if name == "login" {
+		a.login(w, r)
+		return
+	}
+	if !a.authed(r) {
+		writeErr(w, 401, "unauthorized")
+		return
+	}
+	if r.Method != http.MethodGet && r.Header.Get("X-Requested-With") != "gordan" {
+		writeErr(w, 403, "csrf")
+		return
+	}
+	switch name {
+	case "session":
+		a.mu.RLock()
+		u := a.cfg.Username
+		a.mu.RUnlock()
+		writeJSON(w, 200, map[string]any{"ok": true, "user": u, "version": Version})
+	case "logout":
+		if c, err := r.Cookie(a.cookieName()); err == nil {
+			a.mu.Lock()
+			delete(a.sessions, c.Value)
+			a.mu.Unlock()
+		}
+		writeJSON(w, 200, map[string]any{"ok": true})
+	case "account":
+		a.account(w, r)
+	case "sys":
+		writeJSON(w, 200, sysInfo())
+	case "services":
+		a.services(w, r)
+	case "service/action":
+		a.serviceAction(w, r)
+	case "service/logs":
+		a.serviceLogs(w, r)
+	case "fs/list":
+		a.fsList(w, r)
+	case "fs/mkdir":
+		a.fsMkdir(w, r)
+	case "fs/newfile":
+		a.fsNewFile(w, r)
+	case "fs/rename":
+		a.fsRename(w, r)
+	case "fs/copy":
+		a.fsCopyMove(w, r, false)
+	case "fs/move":
+		a.fsCopyMove(w, r, true)
+	case "fs/delete":
+		a.fsDelete(w, r)
+	case "fs/chmod":
+		a.fsChmod(w, r)
+	case "fs/read":
+		a.fsRead(w, r)
+	case "fs/write":
+		a.fsWrite(w, r)
+	case "fs/size":
+		a.fsSize(w, r)
+	case "download":
+		a.download(w, r)
+	case "upload":
+		a.upload(w, r)
+	case "share/create":
+		a.shareCreate(w, r)
+	case "share/list":
+		a.shareList(w, r)
+	case "share/delete":
+		a.shareDelete(w, r)
+	default:
+		writeErr(w, 404, "not_found")
+	}
+}
+
+func (a *App) account(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Current, Username, Password string }
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.cfg.checkPassword(in.Current) {
+		writeErr(w, 401, "invalid")
+		return
+	}
+	if in.Username != "" && !userRe.MatchString(in.Username) {
+		writeErr(w, 400, "bad_user")
+		return
+	}
+	if in.Password != "" && len(in.Password) < 8 {
+		writeErr(w, 400, "weak")
+		return
+	}
+	if in.Username == "" && in.Password == "" {
+		writeErr(w, 400, "bad_request")
+		return
+	}
+	if in.Username != "" {
+		a.cfg.Username = in.Username
+	}
+	if in.Password != "" {
+		a.cfg.setPassword(in.Password)
+	}
+	if err := saveConfig(a.cfg); err != nil {
+		writeErr(w, 500, "error", err.Error())
+		return
+	}
+	a.sessions = map[string]time.Time{}
+	writeJSON(w, 200, map[string]any{"ok": true})
+}

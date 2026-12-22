@@ -1,0 +1,91 @@
+# Gordan Manage Panel
+
+A small, fast server-management panel with a web UI, written in Go. One static binary, no database, no external dependencies, about 10 MB of RAM while idle.
+
+- **File manager** for the whole filesystem: browse, upload (files and folders, drag and drop), download files or whole folders as zip, rename, copy, cut, paste, delete, permissions, built-in text editor, image preview
+- **Temporary download links** with expiry and a download limit, usable without logging in
+- **Overview**: CPU, RAM, swap, disks, network speed, uptime, top processes by memory
+- **Services** (systemd): see what is running (for example your Telegram bot), start, stop, restart, enable or disable at boot, read logs
+- **Themes**: Harbor, Deep, Chalk, Dusk, automatic dark mode, accent colors, and an optional **glass effect (off by default)**
+- **Responsive**: phone bottom navigation, desktop sidebar. English and Persian (RTL)
+- **Terminal menu**: type `gordan-manage` to reset the username and password, change port, base path, SSL, view logs, update or uninstall
+
+## Install
+
+On a fresh Debian, Ubuntu or similar systemd server, as root:
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/sadeebaruu/gordan-manage-panel/main/install.sh)
+```
+
+At the end you get a random **username, password, port and secret URL path**, like this:
+
+```
+Username:    aB3xK9mQzP
+Password:    ******************
+Port:        41873
+Base path:   7hq2m5x8kd3rw9ne
+Access URL:  https://YOUR-IP:41873/7hq2m5x8kd3rw9ne/
+```
+
+Run the same command again later to update. Your settings and password are kept.
+
+> The installer downloads a temporary Go toolchain only if the server has none, builds the panel from source and then deletes the toolchain. If you fork the repository under another name, run it with `GORDAN_REPO=youruser/yourrepo`.
+
+## Managing the panel
+
+```
+gordan-manage            # interactive menu
+gordan-manage info       # address and port
+gordan-manage reset      # new random username and password
+gordan-manage restart    # start | stop | restart | status | log
+gordan-manage update
+gordan-manage uninstall
+```
+
+## Security notes (please read)
+
+The panel runs as **root** so it can show and change every file. Treat it like SSH access.
+
+- It listens on a random port and a random secret URL path; every other path returns 404.
+- Passwords are stored as salted PBKDF2-SHA256. Five wrong logins from one IP lock that IP for 10 minutes. Sessions use HttpOnly, SameSite=Strict cookies.
+- HTTPS is on by default with a **self-signed certificate**, so the browser shows a warning the first time. For a trusted certificate use menu option 5 (SSL) and point it at your own certificate files, or put the panel behind a reverse proxy.
+- Plain HTTP can be enabled from the menu but sends your password in clear text. Do not use it on the internet.
+- Download links are public to anyone who has the link until they expire. Delete them under **Links** when you are done.
+- Critical paths (`/`, `/etc`, `/usr`, the panel's own files and so on) are protected from delete and rename in the UI.
+- If you can, also restrict the port in your firewall to your own IP.
+
+## Build from source
+
+```bash
+go build -o gordan-manage .
+GORDAN_DIR=./data ./gordan-manage init     # creates ./data/config.json
+GORDAN_DIR=./data ./gordan-manage serve
+```
+Needs Go 1.21 or newer. There are no third-party modules.
+
+## Project layout
+
+```
+main.go      commands          config.go   settings, PBKDF2        tlsgen.go  self-signed certificate
+server.go    HTTP, auth        api_fs.go   file manager API        share.go   download links
+api_sys.go   system + systemd  menu.go     terminal menu           web/       the UI (embedded in the binary)
+```
+
+MIT license.
+
+---
+
+## راهنمای فارسی
+
+**Gordan Manage Panel** یک پنل مدیریت سرور سبک با رابط وبه: فایل‌منیجر کامل روی کل سیستم‌فایل (آپلود، دانلود فایل و پوشه، تغییر نام، کپی، حذف، ویرایشگر متن)، لینک دانلود موقت، نمایش رم/دیسک/سی‌پی‌یو/شبکه، لیست سرویس‌های در حال اجرا با امکان ریستارت و دیدن لاگ، و تم‌های مختلف با افکت شیشه‌ای اختیاری (به‌طور پیش‌فرض خاموش).
+
+**نصب** (با کاربر root):
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/sadeebaruu/gordan-manage-panel/main/install.sh)
+```
+
+بعد از نصب، نام کاربری، رمز، پورت و آدرس ورود رندوم نمایش داده می‌شه. برای باز کردن منوی مدیریت توی ترمینال بنویس `gordan-manage`.
+
+نکته‌ها: پنل با دسترسی root اجرا می‌شه، پس مثل دسترسی SSH باهاش رفتار کن. گواهی HTTPS پیش‌فرض خودامضاست و مرورگر یه بار هشدار می‌ده. پورت پنل رو اگه پنل هاستینگت فایروال جدا داره اونجا هم باز کن.

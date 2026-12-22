@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/subtle"
+	"crypto/tls"
 	"embed"
 	"fmt"
 	"io"
@@ -30,14 +31,19 @@ type App struct {
 	fails    map[string]*failInfo
 	static   http.Handler
 	index    []byte
+	prefix   string // "" (served at the root) or "/secretpath"
 }
 
 func newApp(cfg *Config) *App {
 	sub, _ := fs.Sub(webFS, "web")
 	idx, _ := fs.ReadFile(sub, "index.html")
-	bp := "/" + cfg.BasePath
+	bp := ""
+	if cfg.BasePath != "" {
+		bp = "/" + cfg.BasePath
+	}
 	idx = []byte(strings.NewReplacer("__BP__", bp, "__V__", Version).Replace(string(idx)))
 	return &App{
+		prefix:   bp,
 		cfg:      cfg,
 		sessions: map[string]time.Time{},
 		fails:    map[string]*failInfo{},
@@ -61,28 +67,49 @@ func serve() {
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          log.New(io.Discard, "", 0),
 	}
+	if cfg.BasePath == "" {
+		log.Printf("WARNING: base_path is empty, so the panel is served at the root URL. A secret path is safer (gordan-manage menu, option 3).")
+	}
+	shown := ""
+	if cfg.BasePath != "" {
+		shown = cfg.BasePath + "/"
+	}
 	if cfg.TLS {
 		crt, key, err := ensureCert(cfg)
 		if err != nil {
 			log.Fatalf("certificate: %v", err)
 		}
-		log.Printf("Gordan Manage Panel %s listening on https://0.0.0.0:%d/%s/", Version, cfg.Port, cfg.BasePath)
-		log.Fatal(srv.ListenAndServeTLS(crt, key))
+		cert, err := tls.LoadX509KeyPair(crt, key)
+		if err != nil {
+			log.Fatalf("cannot load certificate: %v", err)
+		}
+		ln, err := net.Listen("tcp", srv.Addr)
+		if err != nil {
+			log.Fatal(err)
+		}
+		sn := newSniffer(ln)
+		redirect := &http.Server{Handler: http.HandlerFunc(redirectToHTTPS), ReadHeaderTimeout: 10 * time.Second, ErrorLog: log.New(io.Discard, "", 0)}
+		go redirect.Serve(sn.plain)
+		tlsLn := tls.NewListener(sn.tls, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+		log.Printf("Gordan Manage Panel %s listening on https://0.0.0.0:%d/%s", Version, cfg.Port, shown)
+		log.Fatal(srv.Serve(tlsLn))
 	}
-	log.Printf("Gordan Manage Panel %s listening on http://0.0.0.0:%d/%s/", Version, cfg.Port, cfg.BasePath)
+	log.Printf("Gordan Manage Panel %s listening on http://0.0.0.0:%d/%s", Version, cfg.Port, shown)
 	log.Fatal(srv.ListenAndServe())
 }
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	prefix := "/" + a.cfg.BasePath
+	prefix := a.prefix
 	p := r.URL.Path
-	if p == prefix {
-		http.Redirect(w, r, prefix+"/", http.StatusFound)
-		return
-	}
-	if !strings.HasPrefix(p, prefix+"/") {
-		http.NotFound(w, r)
-		return
+	if prefix != "" {
+		if p == prefix {
+			http.Redirect(w, r, prefix+"/", http.StatusFound)
+			return
+		}
+		if !strings.HasPrefix(p, prefix+"/") {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	sub := strings.TrimPrefix(p, prefix)
 	h := w.Header()
@@ -151,8 +178,12 @@ func (a *App) newSession(w http.ResponseWriter) {
 	}
 	tls := a.cfg.TLS
 	a.mu.Unlock()
+	cpath := a.prefix
+	if cpath == "" {
+		cpath = "/"
+	}
 	http.SetCookie(w, &http.Cookie{
-		Name: a.cookieName(), Value: tok, Path: "/" + a.cfg.BasePath, Expires: exp,
+		Name: a.cookieName(), Value: tok, Path: cpath, Expires: exp,
 		HttpOnly: true, Secure: tls, SameSite: http.SameSiteStrictMode,
 	})
 }

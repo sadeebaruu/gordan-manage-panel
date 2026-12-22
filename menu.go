@@ -95,7 +95,11 @@ func accessURL(c *Config) string {
 	if c.TLS {
 		scheme = "https"
 	}
-	return fmt.Sprintf("%s://%s:%d/%s/", scheme, publicIP(), c.Port, c.BasePath)
+	p := ""
+	if c.BasePath != "" {
+		p = c.BasePath + "/"
+	}
+	return fmt.Sprintf("%s://%s:%d/%s", scheme, publicIP(), c.Port, p)
 }
 
 func printCreds(c *Config, pass string) {

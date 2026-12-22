@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 )
 
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 type Config struct {
 	Port         int    `json:"port"`
@@ -26,6 +26,10 @@ type Config struct {
 	CertFile     string `json:"cert_file,omitempty"`
 	KeyFile      string `json:"key_file,omitempty"`
 	SessionHours int    `json:"session_hours"`
+	NoTerminal   bool   `json:"no_terminal,omitempty"`
+	TgToken      string `json:"telegram_token,omitempty"`
+	TgAdmin      int64  `json:"telegram_admin,omitempty"`
+	TgLang       string `json:"telegram_lang,omitempty"`
 }
 
 func configDir() string {

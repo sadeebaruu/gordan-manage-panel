@@ -274,6 +274,57 @@ func menuSSL() {
 	printCreds(c, "")
 }
 
+func menuTerminal() {
+	c := mustLoad()
+	c.NoTerminal = !c.NoTerminal
+	saveConfig(c)
+	restartIfActive()
+	if c.NoTerminal {
+		fmt.Println(cYellow + "Web terminal is now OFF." + cReset)
+	} else {
+		fmt.Println(cGreen + "Web terminal is now ON." + cReset)
+	}
+}
+
+func menuTelegram() {
+	c := mustLoad()
+	state := "not set"
+	if c.TgToken != "" {
+		state = "token " + tokenHint(c.TgToken)
+	}
+	admin := "not set"
+	if c.TgAdmin != 0 {
+		admin = strconv.FormatInt(c.TgAdmin, 10)
+	}
+	fmt.Println("Telegram bot:", state, "| admin chat id:", admin)
+	fmt.Println("  1. Set bot token")
+	fmt.Println("  2. Set admin chat id")
+	fmt.Println("  3. Remove token and admin (disable the bot)")
+	switch ask("Choose [1-3]: ") {
+	case "1":
+		v := ask("Bot token from @BotFather: ")
+		if !tokenRe.MatchString(v) {
+			fmt.Println(cRed + "That doesn't look like a bot token." + cReset)
+			return
+		}
+		c.TgToken = v
+	case "2":
+		v, err := strconv.ParseInt(ask("Admin chat id (a number): "), 10, 64)
+		if err != nil {
+			fmt.Println(cRed + "Chat id must be a number." + cReset)
+			return
+		}
+		c.TgAdmin = v
+	case "3":
+		c.TgToken, c.TgAdmin = "", 0
+	default:
+		return
+	}
+	saveConfig(c)
+	restartIfActive()
+	fmt.Println(cGreen + "Telegram settings saved and the panel restarted." + cReset)
+}
+
 func doUpdate() {
 	fmt.Println("Updating from github.com/" + repoSlug + " ...")
 	c := exec.Command("bash", "-c", fmt.Sprintf("curl -fsSL https://raw.githubusercontent.com/%s/main/install.sh | bash", repoSlug))
@@ -322,14 +373,16 @@ func runMenu() {
 		fmt.Println("  3. Reset web base path")
 		fmt.Println("  4. Change port")
 		fmt.Println("  5. SSL / HTTPS settings")
+		fmt.Println("  6. Web terminal on/off")
+		fmt.Println("  7. Telegram bot (token, admin id, disable)")
 		fmt.Println(strings.Repeat("-", 60))
-		fmt.Println("  6. Start        7. Stop        8. Restart")
-		fmt.Println("  9. Service status                10. Logs")
-		fmt.Println(" 11. Enable autostart             12. Disable autostart")
+		fmt.Println("  8. Start        9. Stop       10. Restart")
+		fmt.Println(" 11. Service status             12. Logs")
+		fmt.Println(" 13. Enable autostart           14. Disable autostart")
 		fmt.Println(strings.Repeat("-", 60))
-		fmt.Println(" 13. Update panel                 14. Uninstall panel")
+		fmt.Println(" 15. Update panel               16. Uninstall panel")
 		fmt.Println()
-		switch ask("Choose [0-14]: ") {
+		switch ask("Choose [0-16]: ") {
 		case "0", "q", "exit":
 			return
 		case "1":
@@ -343,22 +396,26 @@ func runMenu() {
 		case "5":
 			menuSSL()
 		case "6":
-			runSystemctl("start")
+			menuTerminal()
 		case "7":
-			runSystemctl("stop")
+			menuTelegram()
 		case "8":
-			runSystemctl("restart")
+			runSystemctl("start")
 		case "9":
-			runSystemctl("status")
+			runSystemctl("stop")
 		case "10":
-			showLogs()
+			runSystemctl("restart")
 		case "11":
-			sysctl("enable", serviceName)
+			runSystemctl("status")
 		case "12":
-			sysctl("disable", serviceName)
+			showLogs()
 		case "13":
-			doUpdate()
+			sysctl("enable", serviceName)
 		case "14":
+			sysctl("disable", serviceName)
+		case "15":
+			doUpdate()
+		case "16":
 			doUninstall()
 		default:
 			fmt.Println(cYellow + "Please choose a number from the menu." + cReset)

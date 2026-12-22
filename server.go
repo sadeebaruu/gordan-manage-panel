@@ -1,15 +1,21 @@
 package main
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/tls"
 	"embed"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -34,6 +40,39 @@ type App struct {
 	prefix   string // "" (served at the root) or "/secretpath"
 }
 
+func hashTok(t string) string { h := sha256.Sum256([]byte(t)); return hex.EncodeToString(h[:]) }
+
+func sessionsFile() string { return filepath.Join(configDir(), "sessions.json") }
+
+func (a *App) loadSessions() {
+	b, err := os.ReadFile(sessionsFile())
+	if err != nil {
+		return
+	}
+	var m map[string]int64
+	if json.Unmarshal(b, &m) != nil {
+		return
+	}
+	for k, exp := range m {
+		if t := time.Unix(exp, 0); t.After(time.Now()) {
+			a.sessions[k] = t
+		}
+	}
+}
+
+// caller holds a.mu
+func (a *App) saveSessionsLocked() {
+	m := map[string]int64{}
+	for k, t := range a.sessions {
+		if t.After(time.Now()) {
+			m[k] = t.Unix()
+		}
+	}
+	b, _ := json.Marshal(m)
+	os.MkdirAll(configDir(), 0o700)
+	os.WriteFile(sessionsFile(), b, 0o600)
+}
+
 func newApp(cfg *Config) *App {
 	sub, _ := fs.Sub(webFS, "web")
 	idx, _ := fs.ReadFile(sub, "index.html")
@@ -42,7 +81,7 @@ func newApp(cfg *Config) *App {
 		bp = "/" + cfg.BasePath
 	}
 	idx = []byte(strings.NewReplacer("__BP__", bp, "__V__", Version).Replace(string(idx)))
-	return &App{
+	app := &App{
 		prefix:   bp,
 		cfg:      cfg,
 		sessions: map[string]time.Time{},
@@ -50,6 +89,8 @@ func newApp(cfg *Config) *App {
 		static:   http.FileServer(http.FS(sub)),
 		index:    idx,
 	}
+	app.loadSessions()
+	return app
 }
 
 func serve() {
@@ -60,6 +101,7 @@ func serve() {
 	app := newApp(cfg)
 	startSampler()
 	loadShares()
+	startTelegram(app)
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
 		Handler:           app,
@@ -155,12 +197,13 @@ func (a *App) authed(r *http.Request) bool {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	exp, ok := a.sessions[c.Value]
+	key := hashTok(c.Value)
+	exp, ok := a.sessions[key]
 	if !ok {
 		return false
 	}
 	if time.Now().After(exp) {
-		delete(a.sessions, c.Value)
+		delete(a.sessions, key)
 		return false
 	}
 	return true
@@ -170,12 +213,13 @@ func (a *App) newSession(w http.ResponseWriter, r *http.Request) {
 	tok := randHex(32)
 	a.mu.Lock()
 	exp := time.Now().Add(time.Duration(a.cfg.SessionHours) * time.Hour)
-	a.sessions[tok] = exp
+	a.sessions[hashTok(tok)] = exp
 	for k, v := range a.sessions { // drop expired ones
 		if time.Now().After(v) {
 			delete(a.sessions, k)
 		}
 	}
+	a.saveSessionsLocked()
 	secure := a.cfg.TLS || r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 	a.mu.Unlock()
 	cpath := a.prefix
@@ -252,16 +296,26 @@ func (a *App) handleAPI(w http.ResponseWriter, r *http.Request, name string) {
 		writeErr(w, 403, "csrf")
 		return
 	}
+	if strings.HasPrefix(name, "term/") {
+		a.termAPI(w, r, strings.TrimPrefix(name, "term/"))
+		return
+	}
 	switch name {
+	case "telegram":
+		a.telegramAPI(w, r)
+	case "panel/restart":
+		writeJSON(w, 200, map[string]any{"ok": true})
+		go func() { time.Sleep(600 * time.Millisecond); restartSelf() }()
 	case "session":
 		a.mu.RLock()
-		u := a.cfg.Username
+		u, term := a.cfg.Username, !a.cfg.NoTerminal
 		a.mu.RUnlock()
-		writeJSON(w, 200, map[string]any{"ok": true, "user": u, "version": Version})
+		writeJSON(w, 200, map[string]any{"ok": true, "user": u, "version": Version, "repo": repoSlug, "terminal": term})
 	case "logout":
 		if c, err := r.Cookie(a.cookieName()); err == nil {
 			a.mu.Lock()
-			delete(a.sessions, c.Value)
+			delete(a.sessions, hashTok(c.Value))
+			a.saveSessionsLocked()
 			a.mu.Unlock()
 		}
 		writeJSON(w, 200, map[string]any{"ok": true})
@@ -346,5 +400,31 @@ func (a *App) account(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.sessions = map[string]time.Time{}
+	a.saveSessionsLocked()
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// restartSelf restarts the panel service (or exits so a supervisor restarts it).
+func restartSelf() {
+	if hasSystemd() {
+		if out, _ := exec.Command("systemctl", "is-active", serviceName).Output(); strings.TrimSpace(string(out)) == "active" {
+			exec.Command("systemctl", "restart", serviceName).Run()
+			return
+		}
+	}
+	os.Exit(0)
+}
+
+// resetCredentials sets new login details and signs every web session out.
+func (a *App) resetCredentials(user, pass string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.cfg.Username = user
+	a.cfg.setPassword(pass)
+	if err := saveConfig(a.cfg); err != nil {
+		return err
+	}
+	a.sessions = map[string]time.Time{}
+	a.saveSessionsLocked()
+	return nil
 }

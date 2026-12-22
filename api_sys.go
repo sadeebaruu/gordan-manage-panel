@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"os/exec"
@@ -336,15 +337,19 @@ func runCmd(timeout time.Duration, name string, args ...string) (string, error) 
 	return string(out), err
 }
 
-func (a *App) services(w http.ResponseWriter, r *http.Request) {
-	if !hasSystemd() {
-		writeJSON(w, 200, map[string]any{"available": false, "services": []any{}})
-		return
-	}
+type svcInfo struct {
+	Unit    string `json:"unit"`
+	Load    string `json:"load"`
+	Active  string `json:"active"`
+	Sub     string `json:"sub"`
+	Desc    string `json:"desc"`
+	Enabled string `json:"enabled"`
+}
+
+func listServices() ([]svcInfo, error) {
 	out, err := runCmd(10*time.Second, "systemctl", "list-units", "--type=service", "--all", "--no-legend", "--plain", "--no-pager")
 	if err != nil && out == "" {
-		writeErr(w, 500, "error", err.Error())
-		return
+		return nil, err
 	}
 	enabled := map[string]string{}
 	if uf, err := runCmd(10*time.Second, "systemctl", "list-unit-files", "--type=service", "--no-legend", "--plain", "--no-pager"); err == nil || uf != "" {
@@ -355,24 +360,51 @@ func (a *App) services(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	list := []map[string]any{}
+	list := []svcInfo{}
 	for _, l := range strings.Split(out, "\n") {
 		f := strings.Fields(l)
 		if len(f) > 0 && (f[0] == "●" || f[0] == "*") {
 			f = f[1:]
 		}
-		if len(f) < 4 || !strings.HasSuffix(f[0], ".service") {
+		if len(f) < 4 || !strings.HasSuffix(f[0], ".service") || f[1] == "not-found" {
 			continue
 		}
-		if f[1] == "not-found" {
-			continue
-		}
-		list = append(list, map[string]any{
-			"unit": f[0], "load": f[1], "active": f[2], "sub": f[3],
-			"desc": strings.Join(f[4:], " "), "enabled": enabled[f[0]],
-		})
+		list = append(list, svcInfo{f[0], f[1], f[2], f[3], strings.Join(f[4:], " "), enabled[f[0]]})
 	}
-	sort.Slice(list, func(i, j int) bool { return list[i]["unit"].(string) < list[j]["unit"].(string) })
+	sort.Slice(list, func(i, j int) bool { return list[i].Unit < list[j].Unit })
+	return list, nil
+}
+
+// serviceDo runs a systemctl action. Stopping or restarting the panel itself is delayed so the reply can be sent first.
+func serviceDo(unit, action string) error {
+	switch action {
+	case "start", "stop", "restart", "enable", "disable":
+	default:
+		return errors.New("bad action")
+	}
+	if !unitRe.MatchString(unit) || !hasSystemd() {
+		return errors.New("bad unit")
+	}
+	if unit == serviceName+".service" && (action == "stop" || action == "restart") {
+		go func() { time.Sleep(700 * time.Millisecond); runCmd(30*time.Second, "systemctl", action, unit) }()
+		return nil
+	}
+	if out, err := runCmd(30*time.Second, "systemctl", action, unit); err != nil {
+		return errors.New(strings.TrimSpace(out))
+	}
+	return nil
+}
+
+func (a *App) services(w http.ResponseWriter, r *http.Request) {
+	if !hasSystemd() {
+		writeJSON(w, 200, map[string]any{"available": false, "services": []any{}})
+		return
+	}
+	list, err := listServices()
+	if err != nil {
+		writeErr(w, 500, "error", err.Error())
+		return
+	}
 	writeJSON(w, 200, map[string]any{"available": true, "services": list})
 }
 
@@ -381,24 +413,12 @@ func (a *App) serviceAction(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &in) {
 		return
 	}
-	switch in.Action {
-	case "start", "stop", "restart", "enable", "disable":
-	default:
-		writeErr(w, 400, "bad_request")
-		return
-	}
-	if !unitRe.MatchString(in.Unit) || !hasSystemd() {
-		writeErr(w, 400, "bad_request")
-		return
-	}
-	run := func() (string, error) { return runCmd(30*time.Second, "systemctl", in.Action, in.Unit) }
-	if in.Unit == serviceName+".service" && (in.Action == "stop" || in.Action == "restart") {
-		go func() { time.Sleep(700 * time.Millisecond); run() }()
-		writeJSON(w, 200, map[string]any{"ok": true})
-		return
-	}
-	if out, err := run(); err != nil {
-		writeErr(w, 500, "error", strings.TrimSpace(out))
+	if err := serviceDo(in.Unit, in.Action); err != nil {
+		if err.Error() == "bad action" || err.Error() == "bad unit" {
+			writeErr(w, 400, "bad_request")
+		} else {
+			writeErr(w, 500, "error", err.Error())
+		}
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})

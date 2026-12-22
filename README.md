@@ -8,6 +8,8 @@ A small, fast server-management panel with a web UI, written in Go. One static b
 - **Services** (systemd): see what is running (for example your Telegram bot), start, stop, restart, enable or disable at boot, read logs
 - **Themes**: Harbor, Deep, Chalk, Dusk, automatic dark mode, accent colors, and an optional **glass effect (off by default)**
 - **Responsive**: phone bottom navigation, desktop sidebar. English and Persian (RTL)
+- **Web terminal**: a real bash shell in the browser (xterm.js, bundled, no CDN), multiple tabs, Ctrl+Shift+C / Ctrl+Shift+V copy and paste, on-screen keys for phones, sessions survive page reloads. Falls back to long-polling when a proxy blocks WebSockets
+- **Telegram bot**: add a bot token and your chat ID in Settings. Then `/start` in Telegram opens an admin menu: server status, services (restart, stop, logs), panel restart, update and password reset
 - **Terminal menu**: type `gordan-manage` to reset the username and password, change port, base path, SSL, view logs, update or uninstall
 
 ## Install
@@ -35,7 +37,7 @@ Run the same command again later to update. Your settings and password are kept.
 ## Managing the panel
 
 ```
-gordan-manage            # interactive menu
+gordan-manage            # interactive menu (web terminal on/off, Telegram, SSL, port ...)
 gordan-manage info       # address and port
 gordan-manage reset      # new random username and password
 gordan-manage restart    # start | stop | restart | status | log
@@ -43,9 +45,19 @@ gordan-manage update
 gordan-manage uninstall
 ```
 
+## Telegram bot
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token (use a bot that is not used by anything else).
+2. In the panel: **Settings → Telegram bot**, paste the token, press **Save**, then **Restart panel**.
+3. Send `/start` to your bot. It answers with the panel version and **your chat ID**.
+4. Paste the chat ID into **Admin chat ID**, **Save**, **Restart panel** again.
+5. From now on `/start` shows the admin menu to you only. Anyone else only gets their own chat ID.
+
+Only the admin's private chat can use the buttons. Passwords are never shown in the panel, but the bot can generate a new login and send it to you.
+
 ## Security notes (please read)
 
-The panel runs as **root** so it can show and change every file. Treat it like SSH access.
+The panel runs as **root** so it can show and change every file, and the **web terminal is a root shell**. Treat the panel login like SSH access. If you don't want the terminal, turn it off in the menu (option 6).
 
 - It listens on a random port and a random secret URL path; every other path returns 404.
 - Passwords are stored as salted PBKDF2-SHA256. Five wrong logins from one IP lock that IP for 10 minutes. Sessions use HttpOnly, SameSite=Strict cookies.
@@ -63,14 +75,15 @@ go build -o gordan-manage .
 GORDAN_DIR=./data ./gordan-manage init     # creates ./data/config.json
 GORDAN_DIR=./data ./gordan-manage serve
 ```
-Needs Go 1.21 or newer. There are no third-party modules.
+Needs Go 1.21 or newer. There are no third-party Go modules. The web terminal uses [xterm.js](https://xtermjs.org) (MIT), bundled in `web/vendor/`.
 
 ## Project layout
 
 ```
 main.go      commands          config.go   settings, PBKDF2        tlsgen.go  self-signed certificate
 server.go    HTTP, auth        api_fs.go   file manager API        share.go   download links
-api_sys.go   system + systemd  menu.go     terminal menu           web/       the UI (embedded in the binary)
+api_sys.go   system + systemd  menu.go     terminal menu           term.go ws.go  web terminal (PTY + WebSocket)
+telegram.go  Telegram bot      web/        the UI (embedded in the binary)
 ```
 
 MIT license.

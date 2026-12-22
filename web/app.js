@@ -44,7 +44,17 @@ en: {
   err_too_large: 'File is too large to edit here (2 MB max).', err_bad_path: 'Invalid path.', err_locked: 'Too many attempts. Try again in a few minutes.',
   err_invalid: 'Wrong username or password.', err_error: 'Something went wrong.', err_bad_request: 'Invalid request.',
   err_csrf: 'Request blocked.', err_weak: 'Password must be at least 8 characters.', err_bad_user: 'Username: 3–32 letters, digits, . _ -',
-  err_not_dir: 'That isn’t a folder.', err_net: 'Can’t reach the server.'
+  err_not_dir: 'That isn’t a folder.', err_net: 'Can’t reach the server.',
+  nav_terminal: 'Terminal', term_new: 'New', term_connecting: 'Connecting…', term_close: 'Close tab', term_hint: 'Copy: Ctrl+Shift+C · Paste: Ctrl+Shift+V',
+  term_disabled: 'The web terminal is turned off. Turn it on from the server with gordan-manage (menu option 6).',
+  term_exited: '[process exited — press + for a new terminal]', term_reconnect: '[connection lost, reconnecting…]', term_paste_hint: 'Press Ctrl+Shift+V to paste.', term_load_fail: 'Could not load the terminal.',
+  set_dev: 'Developer', set_repo: 'GitHub repo',
+  set_tg: 'Telegram bot', tg_token: 'Bot token', tg_admin: 'Admin chat ID', tg_keep: 'leave empty to keep the saved one',
+  tg_hint: 'Start your bot in Telegram: it replies with your chat ID. Paste it above, press Save, then Restart panel. After that /start in Telegram opens the admin menu.',
+  tg_restart: 'Restart panel', tg_remove: 'Remove token', tg_status_off: 'Not set up', tg_status_ok: 'Running as @{0}', tg_status_err: 'Error: {0}',
+  tg_status_pending: 'Saved. Press Restart panel to apply', tg_status_starting: 'Starting…', tg_restart_confirm: 'Restart the panel now? You stay signed in.',
+  tg_restarting: 'Restarting panel…', tg_back: 'Panel is back. Reloading…', tg_saved_toast: 'Saved. Now press Restart panel to apply it.', tg_remove_confirm: 'Remove the bot token? The bot stops after the next restart.',
+  err_bad_token: 'That doesn’t look like a bot token (123456789:ABC…).', err_bad_admin: 'Chat ID must be a number.', err_disabled: 'This feature is turned off.', err_too_many: 'Too many terminals are open (max 8).'
 },
 fa: {
   login_title: 'ورود', username: 'نام کاربری', password: 'رمز عبور', sign_in: 'ورود', logout: 'خروج',
@@ -83,7 +93,17 @@ fa: {
   err_too_large: 'فایل برای ویرایش اینجا زیادی بزرگه (حداکثر ۲ مگابایت).', err_bad_path: 'مسیر نامعتبره.', err_locked: 'تلاش‌های زیاد. چند دقیقه بعد دوباره امتحان کن.',
   err_invalid: 'نام کاربری یا رمز اشتباهه.', err_error: 'مشکلی پیش اومد.', err_bad_request: 'درخواست نامعتبر.',
   err_csrf: 'درخواست مسدود شد.', err_weak: 'رمز باید حداقل ۸ کاراکتر باشه.', err_bad_user: 'نام کاربری: ۳ تا ۳۲ حرف انگلیسی، عدد یا . _ -',
-  err_not_dir: 'این یه پوشه نیست.', err_net: 'ارتباط با سرور برقرار نشد.'
+  err_not_dir: 'این یه پوشه نیست.', err_net: 'ارتباط با سرور برقرار نشد.',
+  nav_terminal: 'ترمینال', term_new: 'جدید', term_connecting: 'در حال اتصال…', term_close: 'بستن تب', term_hint: 'کپی: Ctrl+Shift+C ، پیست: Ctrl+Shift+V',
+  term_disabled: 'ترمینال وب خاموشه. از روی سرور با gordan-manage (گزینه ۶ منو) روشنش کن.',
+  term_exited: '[پردازه بسته شد — برای ترمینال جدید + رو بزن]', term_reconnect: '[ارتباط قطع شد، در حال اتصال دوباره…]', term_paste_hint: 'برای پیست Ctrl+Shift+V رو بزن.', term_load_fail: 'ترمینال لود نشد.',
+  set_dev: 'توسعه‌دهنده', set_repo: 'ریپوی گیت‌هاب',
+  set_tg: 'ربات تلگرام', tg_token: 'توکن ربات', tg_admin: 'Admin chat ID', tg_keep: 'برای نگه داشتن توکن ذخیره‌شده خالی بذار',
+  tg_hint: 'ربات رو توی تلگرام استارت کن تا chat ID تو رو بگه. اینجا بذارش، ذخیره رو بزن و بعد ریستارت پنل. بعدش با /start توی تلگرام منوی ادمین باز می‌شه.',
+  tg_restart: 'ریستارت پنل', tg_remove: 'حذف توکن', tg_status_off: 'تنظیم نشده', tg_status_ok: 'در حال اجرا با نام @{0}', tg_status_err: 'خطا: {0}',
+  tg_status_pending: 'ذخیره شد. برای اعمال، ریستارت پنل رو بزن', tg_status_starting: 'در حال شروع…', tg_restart_confirm: 'پنل الان ریستارت بشه؟ لاگین می‌مونی.',
+  tg_restarting: 'در حال ریستارت پنل…', tg_back: 'پنل برگشت. در حال بارگذاری…', tg_saved_toast: 'ذخیره شد. حالا برای اعمال، ریستارت پنل رو بزن.', tg_remove_confirm: 'توکن ربات حذف بشه؟ ربات بعد از ریستارت بعدی خاموش می‌شه.',
+  err_bad_token: 'این شبیه توکن ربات نیست (123456789:ABC…).', err_bad_admin: 'Chat ID باید عدد باشه.', err_disabled: 'این قابلیت خاموشه.', err_too_many: 'ترمینال‌های باز زیادن (حداکثر ۸).'
 }};
 const PR = (() => { try { return JSON.parse(localStorage.getItem('gm_prefs') || '{}'); } catch { return {}; } })();
 const savePrefs = () => { try { localStorage.setItem('gm_prefs', JSON.stringify(PR)); } catch {} };
@@ -124,6 +144,9 @@ const ICONS = {
   up: '<path d="M12 19V6M6 11l6-6 6 6"/>',
   sortdown: '<path d="m7 10 5 5 5-5"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  term: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   logo: '<path d="M17 8.5A6.5 6.5 0 1 0 18.5 13H12"/>'
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
@@ -208,6 +231,7 @@ function infoBox(html, { wide = false } = {}) {
 const ACCENTS = ['#2f6fde', '#7a4fd6', '#d14b7a', '#e0782b', '#2e9e5b'];
 function lum(hex) { const n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
 function applyPrefs() {
+  setTimeout(() => TM.list.forEach(x => { if (x.term) x.term.options.theme = xtTheme(); }), 0);
   const th = !PR.theme || PR.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'deep' : 'harbor') : PR.theme;
   const root = document.documentElement;
   root.dataset.theme = th;
@@ -218,8 +242,9 @@ function applyPrefs() {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!PR.theme || PR.theme === 'auto') applyPrefs(); });
 
 /* ------------------------------------------------------------ login + shell */
-const NAV = [['files', 'folder'], ['overview', 'gauge'], ['services', 'server'], ['links', 'link'], ['settings', 'gear']];
-function stopTimer() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+const NAV = [['files', 'folder'], ['overview', 'gauge'], ['services', 'server'], ['terminal', 'term'], ['links', 'link'], ['settings', 'gear']];
+const navList = () => NAV.filter(([k]) => k !== 'terminal' || S.terminal);
+function stopTimer() { if (S.timer) { clearInterval(S.timer); S.timer = null; } if (TM.ro) { TM.ro.disconnect(); TM.ro = null; } }
 
 function showLogin(msg = '') {
   stopTimer();
@@ -240,8 +265,8 @@ function showLogin(msg = '') {
 }
 
 function renderShell() {
-  const items = NAV.map(([k, i]) => `<button class="navbtn" data-v="${k}">${ic(i)}<span>${esc(t('nav_' + k))}</span></button>`).join('');
-  const tabs = NAV.map(([k, i]) => `<button data-v="${k}">${ic(i)}<span>${esc(t('nav_' + k))}</span></button>`).join('');
+  const items = navList().map(([k, i]) => `<button class="navbtn" data-v="${k}">${ic(i)}<span>${esc(t('nav_' + k))}</span></button>`).join('');
+  const tabs = navList().map(([k, i]) => `<button data-v="${k}">${ic(i)}<span>${esc(t('nav_' + k))}</span></button>`).join('');
   $('#app').innerHTML = `<div class="shell"><aside class="rail"><div class="brand"><span class="logo">${ic('logo')}</span><span>Gordan</span></div>${items}
   <div class="rail-foot"><b>${esc(S.user || '')}</b><button class="btn ghost sm" id="lo" title="${esc(t('logout'))}">${ic('logout')}</button></div></aside>
   <main id="main"></main></div><nav class="tabbar" aria-label="Main">${tabs}</nav><div class="uploads" id="uploads"></div>`;
@@ -254,7 +279,7 @@ function setView(v) {
   stopTimer();
   S.view = v; PR.view = v; savePrefs();
   $$('[data-v]').forEach(b => b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'));
-  ({ files: viewFiles, overview: viewOverview, services: viewServices, links: viewLinks, settings: viewSettings })[v]();
+  ({ files: viewFiles, overview: viewOverview, services: viewServices, terminal: viewTerminal, links: viewLinks, settings: viewSettings })[v]();
   window.scrollTo(0, 0);
 }
 const head = (title, extra = '') => `<div class="pagehead"><h1>${esc(title)}</h1>${extra}</div>`;
@@ -578,6 +603,239 @@ async function viewLinks() {
   } catch (e) { fail(e); }
 }
 
+
+/* ------------------------------------------------------------ terminal */
+const TM = { list: [], active: null, ready: false, ctrl: false, loading: null, ro: null };
+const loadScript = src => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('load')); document.head.appendChild(el); });
+function loadXterm() {
+  if (window.Terminal && window.FitAddon) return Promise.resolve();
+  if (!TM.loading) {
+    const v = '?v=' + (S.version || '');
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BP + '/static/vendor/xterm.css' + v; document.head.appendChild(l);
+    TM.loading = loadScript(BP + '/static/vendor/xterm.js' + v).then(() => loadScript(BP + '/static/vendor/addon-fit.js' + v)).catch(e => { TM.loading = null; throw e; });
+  }
+  return TM.loading;
+}
+function xtTheme() {
+  const cs = getComputedStyle(document.documentElement);
+  const sf = cs.getPropertyValue('--surface').trim().split(/\s+/).map(Number);
+  const bg = `rgb(${sf.join(',')})`, dark = (0.2126 * sf[0] + 0.7152 * sf[1] + 0.0722 * sf[2]) < 128;
+  const ink = cs.getPropertyValue('--ink').trim(), acc = cs.getPropertyValue('--accent').trim();
+  const th = { background: bg, foreground: ink, cursor: acc, cursorAccent: bg, selectionBackground: /^#[0-9a-f]{6}$/i.test(acc) ? acc + '66' : 'rgba(128,128,128,.4)' };
+  if (!dark) Object.assign(th, { black: '#000000', red: '#cd3131', green: '#107c10', yellow: '#8a7a00', blue: '#0451a5', magenta: '#bc05bc', cyan: '#0598bc', white: '#555555', brightBlack: '#666666', brightRed: '#cd3131', brightGreen: '#14a014', brightYellow: '#8a7a00', brightBlue: '#0451a5', brightMagenta: '#bc05bc', brightCyan: '#0598bc', brightWhite: '#a5a5a5' });
+  return th;
+}
+function mkSession(id, exited = false) {
+  const s = { id, pos: 0, hello: false, el: document.createElement('div'), opened: false, mode: '', closed: false, exited, q: Promise.resolve() };
+  s.el.className = 'term';
+  TM.list.push(s);
+  return s;
+}
+function copySel() {
+  const s = TM.active; if (!s || !s.term) return;
+  const txt = s.term.getSelection(); if (!txt) return;
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(t('copied')); } catch {} ta.remove(); s.term.focus(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => toast(t('copied')), fallback); else fallback();
+}
+function pasteClip() {
+  const s = TM.active; if (!s || !s.term) return;
+  if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(x => { s.term.paste(x); s.term.focus(); }, () => toast(t('term_paste_hint')));
+  else toast(t('term_paste_hint'));
+}
+function openSession(s) {
+  if (s.opened) return;
+  s.opened = true;
+  const mono = getComputedStyle(document.documentElement).getPropertyValue('--mono').trim();
+  s.term = new Terminal({ cursorBlink: true, fontFamily: mono, fontSize: matchMedia('(max-width:820px)').matches ? 13 : 14, scrollback: 5000, theme: xtTheme(), allowProposedApi: true });
+  s.fit = new FitAddon.FitAddon();
+  s.term.loadAddon(s.fit);
+  s.term.open(s.el);
+  s.term.attachCustomKeyEventHandler(ev => {
+    if (ev.type === 'keydown' && ev.ctrlKey && ev.shiftKey && ev.code === 'KeyC') { ev.preventDefault(); copySel(); return false; }
+    if (ev.ctrlKey && ev.shiftKey && ev.code === 'KeyV') return false; // the browser's paste event does the rest
+    return true;
+  });
+  s.term.onData(d => termSend(s, d));
+  s.term.onResize(() => sendResize(s));
+  fitSession(s);
+  connect(s);
+}
+function fitSession(s) { try { if (s.fit && s.el.offsetParent) s.fit.fit(); } catch {} }
+const authHdr = { 'X-Requested-With': 'gordan' };
+function termSend(s, d) {
+  if (TM.ctrl && d.length === 1) { const c = d.toUpperCase().charCodeAt(0); if (c >= 64 && c <= 95) d = String.fromCharCode(c - 64); TM.ctrl = false; const b = $('#k-ctrl'); if (b) b.setAttribute('aria-pressed', 'false'); }
+  if (s.ws && s.ws.readyState === 1) s.ws.send(new TextEncoder().encode(d));
+  else if (s.mode === 'poll') s.q = s.q.then(() => fetch(BP + '/api/term/input?id=' + s.id, { method: 'POST', credentials: 'same-origin', headers: authHdr, body: d }).catch(() => {}));
+}
+function sendResize(s) {
+  if (!s.term) return;
+  const m = { type: 'resize', cols: s.term.cols, rows: s.term.rows };
+  if (s.ws && s.ws.readyState === 1) s.ws.send(JSON.stringify(m));
+  else if (s.mode === 'poll') fetch(BP + '/api/term/resize', { method: 'POST', credentials: 'same-origin', headers: { ...authHdr, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: s.id, cols: m.cols, rows: m.rows }) }).catch(() => {});
+}
+function markExited(s) { if (s.exited && s.shown) return; s.exited = true; s.shown = true; s.term.write('\r\n\x1b[33m' + t('term_exited') + '\x1b[0m\r\n'); renderTabs(); }
+function connect(s) {
+  if (s.closed || s.exited) return;
+  let opened = false, ws;
+  const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + BP + '/api/term/ws?id=' + s.id + (s.hello ? '&pos=' + s.pos : '');
+  try { ws = new WebSocket(url); } catch { return startPoll(s); }
+  ws.binaryType = 'arraybuffer';
+  s.ws = ws;
+  const timer = setTimeout(() => { if (!opened) ws.close(); }, 6000);
+  ws.onopen = () => { opened = true; clearTimeout(timer); s.mode = 'ws'; sendResize(s); };
+  ws.onmessage = ev => {
+    if (typeof ev.data === 'string') {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.type === 'hello') { s.pos = m.pos; s.hello = true; } else if (m.type === 'exit') markExited(s);
+    } else { s.pos += ev.data.byteLength; s.term.write(new Uint8Array(ev.data)); }
+  };
+  ws.onclose = () => {
+    clearTimeout(timer); s.ws = null;
+    if (s.closed || s.exited) return;
+    if (!opened) return startPoll(s);
+    s.term.write('\r\n\x1b[33m' + t('term_reconnect') + '\x1b[0m\r\n');
+    setTimeout(() => connect(s), 1500);
+  };
+}
+async function startPoll(s) { // for proxies that block WebSockets
+  s.mode = 'poll';
+  if (s.polling) return;
+  s.polling = true;
+  sendResize(s);
+  while (!s.closed && !s.exited) {
+    try {
+      const r = await fetch(BP + '/api/term/read?id=' + s.id + '&pos=' + s.pos + '&wait=20', { credentials: 'same-origin', cache: 'no-store' });
+      if (r.status === 401) { showLogin(); break; }
+      if (r.status === 404) { markExited(s); break; }
+      const pos = +r.headers.get('X-Term-Pos'), buf = new Uint8Array(await r.arrayBuffer());
+      if (buf.length) s.term.write(buf);
+      if (!isNaN(pos)) s.pos = pos;
+      if (r.headers.get('X-Term-Done') === '1') { markExited(s); break; }
+    } catch { await new Promise(r => setTimeout(r, 1500)); }
+  }
+  s.polling = false;
+}
+function renderTabs() {
+  const el = $('#ttabs'); if (!el) return;
+  el.innerHTML = TM.list.map((s, i) => `<div class="tab${s === TM.active ? ' on' : ''}"><button data-sel="${i}">${ic('term')}<span>bash ${i + 1}${s.exited ? ' ✕' : ''}</span></button><button class="tx" data-x="${i}" aria-label="${esc(t('term_close'))}">${ic('x')}</button></div>`).join('');
+  $$('[data-sel]', el).forEach(b => b.onclick = () => showTab(TM.list[+b.dataset.sel]));
+  $$('[data-x]', el).forEach(b => b.onclick = () => closeSession(+b.dataset.x));
+}
+function showTab(s) {
+  if (!s) return;
+  TM.active = s;
+  const host = $('#thost'); if (!host) return;
+  TM.list.forEach(x => { if (x.el.parentNode !== host) host.appendChild(x.el); x.el.style.display = x === s ? '' : 'none'; });
+  renderTabs();
+  requestAnimationFrame(() => { openSession(s); fitSession(s); if (s.term) s.term.focus(); });
+}
+async function newSession() {
+  try {
+    const a = TM.active && TM.active.term;
+    const r = await api('term/new', { json: { cols: a ? a.cols : 100, rows: a ? a.rows : 30 } });
+    return mkSession(r.id);
+  } catch (e) { fail(e); return null; }
+}
+async function closeSession(i) {
+  const s = TM.list[i]; if (!s) return;
+  try { await api('term/close', { json: { id: s.id } }); } catch {}
+  s.closed = true;
+  if (s.ws) s.ws.close();
+  if (s.term) s.term.dispose();
+  s.el.remove();
+  TM.list.splice(i, 1);
+  if (!TM.list.length) { const n = await newSession(); if (n) showTab(n); else renderTabs(); }
+  else showTab(TM.list[Math.min(i, TM.list.length - 1)]);
+}
+async function viewTerminal() {
+  const main = $('#main');
+  if (!S.terminal) { main.innerHTML = head(t('nav_terminal')) + `<div class="panel empty" style="border-radius:var(--radius)">${esc(t('term_disabled'))}</div>`; return; }
+  const keys = [['Esc', '\x1b'], ['Tab', '\t'], ['Ctrl', null], ['↑', '\x1b[A'], ['↓', '\x1b[B'], ['←', '\x1b[D'], ['→', '\x1b[C'], ['|', '|'], ['/', '/'], ['-', '-'], ['~', '~']];
+  main.innerHTML = `<section class="termwrap">${head(t('nav_terminal'), `<span class="sub tm-hint">${esc(t('term_hint'))}</span>`)}
+  <div class="termbar"><div class="tabs" id="ttabs"></div><button class="btn sm" id="tnew" title="${esc(t('term_new'))}">${ic('plus')}</button><button class="btn sm" id="tcopy" title="${esc(t('copy'))}">${ic('copy')}</button><button class="btn sm" id="tpaste" title="${esc(t('paste'))}">${ic('paste')}</button></div>
+  <div class="termhost panel" id="thost"><div class="term-msg" id="tmsg">${esc(t('term_connecting'))}</div></div>
+  <div class="keys" id="tkeys">${keys.map(([l, v], i) => `<button class="btn sm" data-k="${i}" ${v === null ? 'id="k-ctrl" aria-pressed="false"' : ''}>${esc(l)}</button>`).join('')}</div></section>`;
+  // buttons keep focus in the terminal (important for the on-screen keyboard)
+  const noFocus = el => el.addEventListener('mousedown', e => e.preventDefault());
+  $$('#tkeys button, #tnew, #tcopy, #tpaste').forEach(noFocus);
+  $$('#tkeys [data-k]').forEach(b => b.onclick = () => {
+    const [, v] = keys[+b.dataset.k];
+    if (v === null) { TM.ctrl = !TM.ctrl; b.setAttribute('aria-pressed', TM.ctrl); } else if (TM.active) termSend(TM.active, v);
+    if (TM.active && TM.active.term) TM.active.term.focus();
+  });
+  $('#tcopy').onclick = copySel; $('#tpaste').onclick = pasteClip;
+  $('#tnew').onclick = async () => { const n = await newSession(); if (n) showTab(n); };
+  try { await loadXterm(); } catch { const m = $('#tmsg'); if (m) m.textContent = t('term_load_fail'); return; }
+  if (S.view !== 'terminal') return;
+  if (!TM.ready) {
+    try {
+      const d = await api('term/list');
+      d.sessions.forEach(x => mkSession(x.id, x.done));
+      if (!TM.list.length) await newSession();
+    } catch (e) { fail(e); return; }
+    TM.ready = true;
+  }
+  if (S.view !== 'terminal') return;
+  const m = $('#tmsg'); if (m) m.remove();
+  if (!TM.list.length) { const n = await newSession(); if (!n) return; }
+  showTab(TM.list.includes(TM.active) ? TM.active : TM.list[0]);
+  let raf = 0;
+  TM.ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => TM.active && fitSession(TM.active)); });
+  TM.ro.observe($('#thost'));
+}
+
+/* ------------------------------------------------------------ telegram settings */
+async function restartPanel() {
+  if (!await confirmBox(t('tg_restart'), t('tg_restart_confirm'), t('tg_restart'), false)) return;
+  try { await api('panel/restart', { json: {} }); } catch (e) { return fail(e); }
+  const ov = document.createElement('div');
+  ov.className = 'overlay';
+  ov.innerHTML = `<div class="card"><b>${esc(t('tg_restarting'))}</b><div class="meter" style="margin-top:12px"><i style="width:45%"></i></div></div>`;
+  document.body.appendChild(ov);
+  await new Promise(r => setTimeout(r, 1500));
+  for (let i = 0; i < 40; i++) {
+    try {
+      const r = await fetch(BP + '/api/session', { credentials: 'same-origin', cache: 'no-store' });
+      if (r.status < 500) { $('b', ov).textContent = t('tg_back'); setTimeout(() => location.reload(), 500); return; }
+    } catch {}
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  ov.remove(); toast(t('err_net'), true);
+}
+async function loadTg() {
+  try { S.tg = await api('telegram'); } catch (e) { return fail(e); }
+  paintTg();
+}
+function tgStatus(g) {
+  if (!g.token_set) return ['', t('tg_status_off')];
+  if (g.restart_needed) return ['warn', t('tg_status_pending')];
+  if (g.running) return ['ok', t('tg_status_ok', g.username)];
+  if (g.error) return ['bad', t('tg_status_err', g.error)];
+  return ['', t('tg_status_starting')];
+}
+function paintTg() {
+  const box = $('#tgbox'); if (!box) return;
+  const g = S.tg, [cls, txt] = tgStatus(g);
+  box.innerHTML = `<div class="tgstat"><span class="dot ${cls}"></span><span>${esc(txt)}</span></div>
+  <label class="f">${esc(t('tg_token'))}${g.token_set ? ` <span class="sub">— ${esc(t('tg_keep'))}</span>` : ''}<span class="inrow"><input type="password" id="tg-token" autocomplete="off" spellcheck="false" dir="ltr" placeholder="${esc(g.token_set ? g.token_hint : '123456789:ABC…')}"><button type="button" class="btn sm" id="tg-eye" aria-label="show">${ic('eye')}</button></span></label>
+  <label class="f">${esc(t('tg_admin'))}<input type="text" id="tg-admin" inputmode="numeric" autocomplete="off" dir="ltr" value="${esc(g.admin)}"></label>
+  <p class="sub" style="margin:0 0 14px">${esc(t('tg_hint'))}</p>
+  <div class="btnrow"><button class="btn primary" id="tg-save" disabled>${esc(t('save'))}</button><button class="btn" id="tg-rst" ${g.restart_needed ? '' : 'disabled'}>${ic('refresh')}${esc(t('tg_restart'))}</button>${g.token_set ? `<button class="btn danger ghost" id="tg-rm">${esc(t('tg_remove'))}</button>` : ''}</div>`;
+  const tok = $('#tg-token'), adm = $('#tg-admin'), save = $('#tg-save');
+  const check = () => {
+    const tv = tok.value.trim(), av = adm.value.trim();
+    const okT = tv === '' || /^\d{5,}:[A-Za-z0-9_-]{30,}$/.test(tv), okA = av === '' || /^-?\d+$/.test(av);
+    save.disabled = !((tv !== '' || av !== g.admin) && okT && okA);
+    tok.setAttribute('aria-invalid', String(!okT)); adm.setAttribute('aria-invalid', String(!okA));
+  };
+  tok.oninput = adm.oninput = check;
+  $('#tg-eye').onclick = () => { tok.type = tok.type === 'password' ? 'text' : 'password'; };
+  save.onclick = async () => { try { await api('telegram', { json: { token: tok.value.trim(), admin: adm.value.trim(), lang } }); toast(t('tg_saved_toast')); await loadTg(); } catch (e) { fail(e); } };
+  $('#tg-rst').onclick = restartPanel;
+  const rm = $('#tg-rm');
+  if (rm) rm.onclick = async () => { if (await confirmBox(t('tg_remove'), t('tg_remove_confirm'), t('tg_remove'))) { try { await api('telegram', { json: { clear_token: true, admin: g.admin, lang } }); await loadTg(); } catch (e) { fail(e); } } };
+}
+
 /* ------------------------------------------------------------ settings */
 function viewSettings() {
   const themes = [['auto', null], ['harbor', ['#e8edf1', '#fff', '#0b7a85']], ['deep', ['#0d151c', '#15202a', '#43b8c2']], ['chalk', ['#f2f3f6', '#fff', '#4c54d6']], ['dusk', ['#14132a', '#1c1a34', '#9d8df5']]];
@@ -594,7 +852,9 @@ function viewSettings() {
   <label class="f">${esc(t('new_pass'))}<input type="password" name="p" autocomplete="new-password"></label>
   <button class="btn primary">${esc(t('update_account'))}</button></form>
   <hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><button class="btn" id="lo2">${ic('logout')}${esc(t('logout'))}</button></div>
-  <div class="card"><h2>${esc(t('set_about'))}</h2><dl class="kv"><dt>Gordan Manage Panel</dt><dd>v${esc(S.version || '')}</dd></dl></div></div>`;
+  <div class="card"><h2>${esc(t('set_tg'))}</h2><div id="tgbox"></div></div>
+  <div class="card"><h2>${esc(t('set_about'))}</h2><dl class="kv"><dt>Gordan Manage Panel</dt><dd>v${esc(S.version || '')}</dd><dt>${esc(t('set_dev'))}</dt><dd dir="ltr">Seyed Mohammad Sadegh Baroukou</dd><dt>${esc(t('set_repo'))}</dt><dd><a href="https://github.com/${esc(S.repo || '')}" target="_blank" rel="noopener noreferrer" dir="ltr">github.com/${esc(S.repo || '')}</a></dd></dl></div></div>`;
+  loadTg();
   $$('.theme').forEach(b => b.onclick = () => { PR.theme = b.dataset.t; savePrefs(); applyPrefs(); viewSettings(); });
   $$('.sw').forEach(b => b.onclick = () => { PR.accent = b.dataset.a || ''; savePrefs(); applyPrefs(); viewSettings(); });
   $('#glass').onchange = e => { PR.glass = e.target.checked; savePrefs(); applyPrefs(); };
@@ -610,10 +870,10 @@ function viewSettings() {
 async function boot() {
   applyPrefs(); setLangAttrs();
   try {
-    const s = await api('session'); S.user = s.user; S.version = s.version;
+    const s = await api('session'); S.user = s.user; S.version = s.version; S.repo = s.repo; S.terminal = !!s.terminal;
   } catch (e) { if (e.status !== 401) showLogin(t('err_net')); return; }
   renderShell();
-  setView(['files', 'overview', 'services', 'links', 'settings'].includes(PR.view) ? PR.view : 'files');
+  setView(navList().map(x => x[0]).includes(PR.view) ? PR.view : 'files');
 }
 document.addEventListener('visibilitychange', () => {});
 boot();

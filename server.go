@@ -166,7 +166,7 @@ func (a *App) authed(r *http.Request) bool {
 	return true
 }
 
-func (a *App) newSession(w http.ResponseWriter) {
+func (a *App) newSession(w http.ResponseWriter, r *http.Request) {
 	tok := randHex(32)
 	a.mu.Lock()
 	exp := time.Now().Add(time.Duration(a.cfg.SessionHours) * time.Hour)
@@ -176,7 +176,7 @@ func (a *App) newSession(w http.ResponseWriter) {
 			delete(a.sessions, k)
 		}
 	}
-	tls := a.cfg.TLS
+	secure := a.cfg.TLS || r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 	a.mu.Unlock()
 	cpath := a.prefix
 	if cpath == "" {
@@ -184,7 +184,7 @@ func (a *App) newSession(w http.ResponseWriter) {
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: a.cookieName(), Value: tok, Path: cpath, Expires: exp,
-		HttpOnly: true, Secure: tls, SameSite: http.SameSiteStrictMode,
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteStrictMode,
 	})
 }
 
@@ -232,7 +232,7 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	delete(a.fails, ip)
 	a.mu.Unlock()
-	a.newSession(w)
+	a.newSession(w, r)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 

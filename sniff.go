@@ -86,6 +86,16 @@ func (s *sniffer) route(c net.Conn) {
 }
 
 func redirectToHTTPS(w http.ResponseWriter, r *http.Request) {
+	// A reverse proxy (hosting panels, Cloudflare, nginx...) already terminates HTTPS and talks plain HTTP to us.
+	// Redirecting would loop forever, so explain the fix instead.
+	if r.Header.Get("X-Forwarded-Proto") != "" || r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Forwarded") != "" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusBadGateway)
+		w.Write([]byte("Gordan Manage Panel is in HTTPS mode, but a proxy in front of it is sending plain HTTP.\n" +
+			"Fix: on the server run  gordan-manage  ->  5 (SSL)  ->  3 (Plain HTTP).\n" +
+			"Your proxy already provides HTTPS to visitors.\n"))
+		return
+	}
 	if r.Host == "" {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return

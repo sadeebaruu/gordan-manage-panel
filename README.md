@@ -4,7 +4,7 @@ A small, fast server-management panel with a web UI, written in Go. One static b
 
 - **File manager** for the whole filesystem: browse, upload (files and folders, drag and drop), download files or whole folders as zip, rename, copy, cut, paste, delete, permissions, built-in text editor, image preview
 - **Temporary download links** with expiry and a download limit, usable without logging in
-- **Overview**: CPU, RAM, swap, disks, network speed, uptime, top processes by memory
+- **Overview**: public IPv4 and IPv6 address with country flag, CPU, RAM, swap, disks, network speed, uptime, top processes by memory
 - **Services** (systemd): see what is running (for example your Telegram bot), start, stop, restart, enable or disable at boot, read logs
 - **Themes**: Harbor, Deep, Chalk, Dusk, automatic dark mode, accent colors, and an optional **glass effect (off by default)**
 - **Responsive**: phone bottom navigation, desktop sidebar. English and Persian (RTL)
@@ -54,6 +54,10 @@ gordan-manage uninstall
 5. From now on `/start` shows the admin menu to you only. Anyone else only gets their own chat ID.
 
 Only the admin's private chat can use the buttons. Passwords are never shown in the panel, but the bot can generate a new login and send it to you.
+
+## Public IP lookup
+
+The Overview page shows the server's public IPv4 and IPv6 address with the country flag (flags are bundled SVGs, so they also work on Windows). To find them the server contacts **ipify.org** (address) and **ipwho.is**, with **ipapi.co** as fallback (country). Results are cached for 10 minutes. If you don't want these requests, switch off **Settings → Show public IP and country**.
 
 ## Security notes (please read)
 

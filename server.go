@@ -323,6 +323,8 @@ func (a *App) handleAPI(w http.ResponseWriter, r *http.Request, name string) {
 		a.account(w, r)
 	case "sys":
 		writeJSON(w, 200, sysInfo())
+	case "ip":
+		a.publicIP(w, r)
 	case "services":
 		a.services(w, r)
 	case "service/action":

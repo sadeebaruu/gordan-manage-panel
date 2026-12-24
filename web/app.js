@@ -1,6 +1,7 @@
 (() => {
 'use strict';
 const BP = document.querySelector('meta[name=bp]').content;
+const UI_VERSION = '1.2.1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,6 +46,9 @@ en: {
   err_invalid: 'Wrong username or password.', err_error: 'Something went wrong.', err_bad_request: 'Invalid request.',
   err_csrf: 'Request blocked.', err_weak: 'Password must be at least 8 characters.', err_bad_user: 'Username: 3–32 letters, digits, . _ -',
   err_not_dir: 'That isn’t a folder.', err_net: 'Can’t reach the server.',
+  ui_stale: 'Some web files are out of date (interface {0}, server {1}). Upload the whole project to GitHub, then update the panel.',
+  ov_ip: 'Public IP', ip_v4: 'IPv4 address', ip_v6: 'IPv6 address', ip_none: 'Not available', ip_off: 'Public IP lookup is turned off. You can turn it on in Settings.',
+  set_iplookup: 'Show public IP and country', set_iplookup_hint: 'When you open Overview, the server asks ipify.org and ipwho.is for its public IP and country. Turn this off if you don’t want that.',
   nav_terminal: 'Terminal', term_new: 'New', term_connecting: 'Connecting…', term_close: 'Close tab', term_hint: 'Copy: Ctrl+Shift+C · Paste: Ctrl+Shift+V',
   term_disabled: 'The web terminal is turned off. Turn it on from the server with gordan-manage (menu option 6).',
   term_exited: '[process exited — press + for a new terminal]', term_reconnect: '[connection lost, reconnecting…]', term_paste_hint: 'Press Ctrl+Shift+V to paste.', term_load_fail: 'Could not load the terminal.',
@@ -94,6 +98,9 @@ fa: {
   err_invalid: 'نام کاربری یا رمز اشتباهه.', err_error: 'مشکلی پیش اومد.', err_bad_request: 'درخواست نامعتبر.',
   err_csrf: 'درخواست مسدود شد.', err_weak: 'رمز باید حداقل ۸ کاراکتر باشه.', err_bad_user: 'نام کاربری: ۳ تا ۳۲ حرف انگلیسی، عدد یا . _ -',
   err_not_dir: 'این یه پوشه نیست.', err_net: 'ارتباط با سرور برقرار نشد.',
+  ui_stale: 'بعضی فایل‌های وب قدیمی‌ان (رابط {0}، سرور {1}). کل پروژه رو توی گیت‌هاب آپلود کن و بعد پنل رو آپدیت کن.',
+  ov_ip: 'آی‌پی عمومی', ip_v4: 'آدرس IPv4', ip_v6: 'آدرس IPv6', ip_none: 'در دسترس نیست', ip_off: 'نمایش آی‌پی عمومی خاموشه. از تنظیمات می‌تونی روشنش کنی.',
+  set_iplookup: 'نمایش آی‌پی عمومی و کشور', set_iplookup_hint: 'وقتی نمای کلی رو باز می‌کنی، سرور از ipify.org و ipwho.is آی‌پی عمومی و کشورش رو می‌پرسه. اگه نمی‌خوای، خاموشش کن.',
   nav_terminal: 'ترمینال', term_new: 'جدید', term_connecting: 'در حال اتصال…', term_close: 'بستن تب', term_hint: 'کپی: Ctrl+Shift+C ، پیست: Ctrl+Shift+V',
   term_disabled: 'ترمینال وب خاموشه. از روی سرور با gordan-manage (گزینه ۶ منو) روشنش کن.',
   term_exited: '[پردازه بسته شد — برای ترمینال جدید + رو بزن]', term_reconnect: '[ارتباط قطع شد، در حال اتصال دوباره…]', term_paste_hint: 'برای پیست Ctrl+Shift+V رو بزن.', term_load_fail: 'ترمینال لود نشد.',
@@ -153,7 +160,7 @@ const ic = (n, cls = '') => `<svg class="ic ${cls}" aria-hidden="true" viewBox="
 
 /* ------------------------------------------------------------ helpers */
 const S = { view: 'files', path: '/', parent: '', entries: [], sel: new Set(), clip: null, sort: { key: 'name', dir: 1 }, filter: '', svc: { filter: 'running', q: '', list: null }, timer: null };
-const fmtBytes = n => { n = Number(n) || 0; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return (i ? n.toFixed(n >= 100 ? 0 : 1) : n) + ' ' + u[i]; };
+const fmtBytes = n => { n = Number(n) || 0; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return (i ? n.toFixed(n >= 100 ? 0 : 1) : Math.round(n)) + ' ' + u[i]; };
 const fmtDate = s => { try { return new Date(s * 1000).toLocaleString(lang === 'fa' ? 'fa-IR-u-nu-latn' : undefined, { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
 const fmtUp = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + (lang === 'fa' ? ' روز ' : 'd ') : '') + h + (lang === 'fa' ? ' ساعت ' : 'h ') + m + (lang === 'fa' ? ' دقیقه' : 'm'); };
 const join = (a, b) => (a === '/' ? '' : a) + '/' + b;
@@ -461,7 +468,7 @@ function shareDialog(full) {
   };
 }
 const shareUrl = (tok, name) => location.origin + BP + '/s/' + tok + '/' + encodeURIComponent(name);
-async function copyText(s) { try { await navigator.clipboard.writeText(s); toast(t('copied')); } catch { const i = $('#lnk'); if (i) { i.select(); document.execCommand('copy'); toast(t('copied')); } } }
+async function copyText(s) { try { await navigator.clipboard.writeText(s); } catch { const ta = document.createElement('textarea'); ta.value = s; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} ta.remove(); } toast(t('copied')); }
 function showLink(url) {
   const d = infoBox(`<h3>${esc(t('link_ready'))}</h3><div class="linkbox"><input type="text" id="lnk" readonly dir="ltr" value="${esc(url)}"><button class="btn primary" id="lcp">${ic('copy')}${esc(t('copy_link'))}</button></div>`);
   $('#lnk', d).select(); $('#lcp', d).onclick = () => copyText(url);
@@ -523,15 +530,43 @@ async function runUploads() {
 
 /* ------------------------------------------------------------ overview */
 function viewOverview() {
-  $('#main').innerHTML = `${head(t('nav_overview'))}<div class="grid" id="ov"></div>`;
+  $('#main').innerHTML = `${head(t('nav_overview'))}<div class="grid" id="ov"><div class="card wide" id="ipcard"></div><div id="ovrest" class="contents"></div></div>`;
+  loadIP(false);
   const tick = async () => {
     if (document.hidden || S.view !== 'overview') return;
     try { paintOverview(await api('sys')); } catch (e) { if (e.status !== 401) {} }
   };
   tick(); S.timer = setInterval(tick, 3000);
 }
+
+let FLAGS = null;
+async function loadFlags() {
+  if (FLAGS) return FLAGS;
+  try { const r = await fetch(BP + '/static/flags.json?v=' + (S.version || ''), { credentials: 'same-origin' }); FLAGS = r.ok ? await r.json() : {}; } catch { FLAGS = {}; }
+  return FLAGS;
+}
+const flagSrc = cc => (FLAGS && FLAGS[cc.toLowerCase()]) ? 'data:image/svg+xml,' + encodeURIComponent(FLAGS[cc.toLowerCase()]) : '';
+async function loadIP(force) {
+  const box = $('#ipcard'); if (!box) return;
+  const headHtml = `<div class="rowline" style="align-items:center"><h2 style="margin:0">${esc(t('ov_ip'))}</h2>${PR.noip ? '' : `<button class="btn ghost sm" id="iprf" title="${esc(t('refresh'))}">${ic('refresh')}</button>`}</div>`;
+  if (PR.noip) { box.innerHTML = headHtml + `<p class="sub" style="margin:10px 0 0">${esc(t('ip_off'))}</p>`; return; }
+  if (!box.dataset.ready) box.innerHTML = headHtml + `<p class="sub" style="margin:10px 0 0">…</p>`;
+  let d;
+  try { d = await api('ip' + (force ? '?refresh=1' : '')); } catch (e) { return; }
+  await loadFlags();
+  if (!$('#ipcard')) return;
+  const row = (label, v) => `<div class="iprow"><div class="sub">${esc(label)}</div>` + (v
+    ? `<div class="ipval"><button class="ipcopy mono" data-ip="${esc(v.ip)}" title="${esc(t('copy'))}" dir="ltr">${esc(v.ip)}</button></div>
+       <div class="ipgeo">${v.cc && flagSrc(v.cc) ? `<img class="flag" src="${flagSrc(v.cc)}" alt="${esc(v.cc)}" width="22" height="22">` : ''}<span dir="auto">${esc([v.country, v.city].filter(Boolean).join(' · '))}</span></div>${v.isp ? `<div class="sub" dir="auto">${esc(v.isp)}</div>` : ''}`
+    : `<div class="ipval none">${esc(t('ip_none'))}</div>`) + `</div>`;
+  box.innerHTML = headHtml + `<div class="ipgrid" style="margin-top:12px">${row(t('ip_v4'), d.v4)}${row(t('ip_v6'), d.v6)}</div>`;
+  box.dataset.ready = '1';
+  $$('img.flag', box).forEach(i => i.addEventListener('error', () => i.remove()));
+  $$('.ipcopy', box).forEach(b => b.onclick = () => copyText(b.dataset.ip));
+  const rf = $('#iprf', box); if (rf) rf.onclick = () => loadIP(true);
+}
 function paintOverview(d) {
-  const ov = $('#ov'); if (!ov) return;
+  const ov = $('#ovrest'); if (!ov) return;
   const mem = d.mem, mp = mem.total ? mem.used / mem.total * 100 : 0, sp = mem.swap_total ? mem.swap_used / mem.swap_total * 100 : 0, cp = d.cpu.usage || 0;
   const disks = d.disks.map(k => { const p = k.total ? k.used / k.total * 100 : 0; return `<div class="disk"><div class="rowline"><b class="mono" dir="ltr">${esc(k.mount)}</b><bdi class="sub">${fmtBytes(k.used)} / ${fmtBytes(k.total)} · ${p.toFixed(0)}%</bdi></div>${meter(p)}</div>`; }).join('');
   const procs = d.procs.map(p => `<tr><td dir="auto">${esc(p.name)}</td><td class="num mono">${p.pid}</td><td class="num"><bdi>${fmtBytes(p.rss)}</bdi></td></tr>`).join('');
@@ -846,6 +881,7 @@ function viewSettings() {
   <div><div class="sub" style="margin-bottom:8px">${esc(t('set_theme'))}</div><div class="themes">${tcards}</div></div>
   <div><div class="sub" style="margin-bottom:8px">${esc(t('set_accent'))}</div><div class="swatches">${sw}</div></div>
   <label class="switch"><span><b>${esc(t('set_glass'))}</b><br><span class="sub">${esc(t('set_glass_hint'))}</span></span><input type="checkbox" id="glass" role="switch" ${PR.glass ? 'checked' : ''}></label>
+  <label class="switch"><span><b>${esc(t('set_iplookup'))}</b><br><span class="sub">${esc(t('set_iplookup_hint'))}</span></span><input type="checkbox" id="iplk" role="switch" ${PR.noip ? '' : 'checked'}></label>
   <label class="f" style="margin:0">${esc(t('set_lang'))}<select id="lang"><option value="fa" ${lang === 'fa' ? 'selected' : ''}>فارسی</option><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option></select></label></div>
   <div class="card"><h2>${esc(t('set_account'))}</h2><form id="acc"><label class="f">${esc(t('cur_pass'))}<input type="password" name="c" autocomplete="current-password" required></label>
   <label class="f">${esc(t('new_user'))}<input type="text" name="u" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
@@ -858,6 +894,7 @@ function viewSettings() {
   $$('.theme').forEach(b => b.onclick = () => { PR.theme = b.dataset.t; savePrefs(); applyPrefs(); viewSettings(); });
   $$('.sw').forEach(b => b.onclick = () => { PR.accent = b.dataset.a || ''; savePrefs(); applyPrefs(); viewSettings(); });
   $('#glass').onchange = e => { PR.glass = e.target.checked; savePrefs(); applyPrefs(); };
+  $('#iplk').onchange = e => { PR.noip = !e.target.checked; savePrefs(); };
   $('#lang').onchange = e => { lang = e.target.value; PR.lang = lang; savePrefs(); setLangAttrs(); renderShell(); setView('settings'); };
   $('#lo2').onclick = logout;
   $('#acc').onsubmit = async ev => {
@@ -871,6 +908,7 @@ async function boot() {
   applyPrefs(); setLangAttrs();
   try {
     const s = await api('session'); S.user = s.user; S.version = s.version; S.repo = s.repo; S.terminal = !!s.terminal;
+    if (s.version !== UI_VERSION) setTimeout(() => toast(t('ui_stale', UI_VERSION, s.version), true), 800);
   } catch (e) { if (e.status !== 401) showLogin(t('err_net')); return; }
   renderShell();
   setView(navList().map(x => x[0]).includes(PR.view) ? PR.view : 'files');

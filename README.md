@@ -57,7 +57,7 @@ Only the admin's private chat can use the buttons. Passwords are never shown in 
 
 ## Public IP lookup
 
-The Overview page shows the server's public IPv4 and IPv6 address with the country flag (flags are bundled SVGs, so they also work on Windows). To find them the server contacts **ipify.org** (address) and **ipwho.is**, with **ipapi.co** as fallback (country). Results are cached for 10 minutes. If you don't want these requests, switch off **Settings → Show public IP and country**.
+The Overview page shows the server's public IPv4 and IPv6 address with the country flag (flags are bundled in one file, so they also work on Windows). To find them the server contacts **ipify.org** (address) and **ipwho.is**, with **ipapi.co** as fallback (country). Results are cached for 10 minutes. If you don't want these requests, switch off **Settings → Show public IP and country**.
 
 ## Security notes (please read)
 

@@ -255,3 +255,15 @@ input[aria-invalid=true]{border-color:var(--danger)}
   .tm-hint{display:none}
   .tabbar button{font-size:.66rem}
 }
+
+/* public IP card */
+.contents{display:contents}
+.ipgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.iprow{min-width:0}
+.ipval{margin:4px 0 8px}
+.ipval.none{color:var(--muted)}
+.ipcopy{border:0;background:none;padding:0;font-size:1.25rem;font-weight:650;color:var(--ink);text-align:start;overflow-wrap:anywhere;cursor:copy;border-radius:6px}
+.ipcopy:hover{color:var(--accent)}
+.ipgeo{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+img.flag{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 1px rgb(128 128 128 / .35);flex:none}
+@media (max-width:420px){.ipcopy{font-size:1.05rem}}

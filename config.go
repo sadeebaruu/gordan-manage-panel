@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 )
 
-const Version = "1.2.0"
+const Version = "1.2.1"
 
 type Config struct {
 	Port         int    `json:"port"`

@@ -327,7 +327,7 @@ func menuTelegram() {
 
 func doUpdate() {
 	fmt.Println("Updating from github.com/" + repoSlug + " ...")
-	c := exec.Command("bash", "-c", fmt.Sprintf("curl -fsSL https://raw.githubusercontent.com/%s/main/install.sh | bash", repoSlug))
+	c := exec.Command("bash", "-c", updateScript())
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := c.Run(); err != nil {
 		fmt.Println(cRed+"Update failed:"+cReset, err)

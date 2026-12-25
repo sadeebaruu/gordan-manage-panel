@@ -6,6 +6,9 @@
 # Run it again at any time to update; your settings and password are kept.
 set -euo pipefail
 
+# Everything runs inside main(), so a cut-off download (curl | bash) executes nothing.
+main() {
+
 REPO="${GORDAN_REPO:-sadeebaruu/gordan-manage-panel}"
 BRANCH="${GORDAN_BRANCH:-main}"
 BIN=/usr/local/bin/gordan-manage
@@ -134,3 +137,6 @@ else
   echo "Type  ${G}gordan-manage${O}  in the terminal at any time to open the management menu."
   warn "If your hosting provider has its own firewall, open TCP port $PORT there too."
 fi
+}
+
+main "$@"

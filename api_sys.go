@@ -375,6 +375,9 @@ func listServices() ([]svcInfo, error) {
 	return list, nil
 }
 
+// validUnit also refuses a leading "-", which systemctl would read as an option.
+func validUnit(u string) bool { return unitRe.MatchString(u) && !strings.HasPrefix(u, "-") }
+
 // serviceDo runs a systemctl action. Stopping or restarting the panel itself is delayed so the reply can be sent first.
 func serviceDo(unit, action string) error {
 	switch action {
@@ -382,14 +385,14 @@ func serviceDo(unit, action string) error {
 	default:
 		return errors.New("bad action")
 	}
-	if !unitRe.MatchString(unit) || !hasSystemd() {
+	if !validUnit(unit) || !hasSystemd() {
 		return errors.New("bad unit")
 	}
 	if unit == serviceName+".service" && (action == "stop" || action == "restart") {
-		go func() { time.Sleep(700 * time.Millisecond); runCmd(30*time.Second, "systemctl", action, unit) }()
+		go func() { time.Sleep(700 * time.Millisecond); runCmd(30*time.Second, "systemctl", action, "--", unit) }()
 		return nil
 	}
-	if out, err := runCmd(30*time.Second, "systemctl", action, unit); err != nil {
+	if out, err := runCmd(30*time.Second, "systemctl", action, "--", unit); err != nil {
 		return errors.New(strings.TrimSpace(out))
 	}
 	return nil
@@ -426,7 +429,7 @@ func (a *App) serviceAction(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) serviceLogs(w http.ResponseWriter, r *http.Request) {
 	unit := r.URL.Query().Get("unit")
-	if !unitRe.MatchString(unit) {
+	if !validUnit(unit) {
 		writeErr(w, 400, "bad_request")
 		return
 	}

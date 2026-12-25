@@ -130,8 +130,16 @@ func newTerm(cols, rows int) (*termSession, error) {
 	slave.Close()
 	s := &termSession{id: randHex(16), created: time.Now(), ptmx: master, cmd: cmd, notify: make(chan struct{}), last: time.Now()}
 	termMu.Lock()
-	terms[s.id] = s
+	full := len(terms) >= maxTerms // re-check: requests may have raced past the first test
+	if !full {
+		terms[s.id] = s
+	}
 	termMu.Unlock()
+	if full {
+		go cmd.Wait()
+		s.kill()
+		return nil, errTooMany
+	}
 	go s.readLoop()
 	go func() {
 		cmd.Wait()
@@ -222,6 +230,15 @@ func init() {
 			termMu.Unlock()
 		}
 	}()
+}
+
+func killAllTerms() {
+	termMu.Lock()
+	defer termMu.Unlock()
+	for id, s := range terms {
+		delete(terms, id)
+		go s.kill()
+	}
 }
 
 // ---------------------------------------------------------------- HTTP API
@@ -327,6 +344,10 @@ func (a *App) termAPI(w http.ResponseWriter, r *http.Request, name string) {
 			case <-r.Context().Done():
 				return
 			}
+			if !a.authed(r) { // signed out while waiting
+				writeErr(w, 401, "unauthorized")
+				return
+			}
 			data, end, done, _, _ = s.snapshot(pos)
 		}
 		h := w.Header()
@@ -364,6 +385,24 @@ func (a *App) termWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer c.close()
+	// an open socket must not survive logout or session expiry
+	closed := make(chan struct{})
+	defer close(closed)
+	go func() {
+		tick := time.NewTicker(5 * time.Second)
+		defer tick.Stop()
+		for {
+			select {
+			case <-closed:
+				return
+			case <-tick.C:
+				if !a.authed(r) {
+					c.c.Close()
+					return
+				}
+			}
+		}
+	}()
 	s.mu.Lock()
 	s.attached++
 	s.mu.Unlock()
@@ -420,7 +459,7 @@ func (a *App) termWS(w http.ResponseWriter, r *http.Request) {
 	go func() { <-stop; c.c.Close() }()
 	for { // input: browser -> pty
 		op, p, err := c.readMessage()
-		if err != nil {
+		if err != nil || !a.authed(r) {
 			return
 		}
 		if op == 0x2 {

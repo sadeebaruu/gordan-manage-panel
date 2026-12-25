@@ -25,16 +25,11 @@ import (
 //go:embed web
 var webFS embed.FS
 
-type failInfo struct {
-	count int
-	until time.Time
-}
-
 type App struct {
 	mu       sync.RWMutex
 	cfg      *Config
 	sessions map[string]time.Time
-	fails    map[string]*failInfo
+	limit    limiter
 	static   http.Handler
 	index    []byte
 	prefix   string // "" (served at the root) or "/secretpath"
@@ -49,16 +44,23 @@ func (a *App) loadSessions() {
 	if err != nil {
 		return
 	}
-	var m map[string]int64
-	if json.Unmarshal(b, &m) != nil {
-		return
+	var st sessionStore
+	if json.Unmarshal(b, &st) != nil || st.Cred != credTag(a.cfg) {
+		return // credentials changed (e.g. reset from the terminal menu): sign everyone out
 	}
-	for k, exp := range m {
+	for k, exp := range st.Sessions {
 		if t := time.Unix(exp, 0); t.After(time.Now()) {
 			a.sessions[k] = t
 		}
 	}
 }
+
+type sessionStore struct {
+	Cred     string           `json:"cred"`
+	Sessions map[string]int64 `json:"sessions"`
+}
+
+func credTag(c *Config) string { return hashTok(c.Username + "\x00" + c.PassHash) }
 
 // caller holds a.mu
 func (a *App) saveSessionsLocked() {
@@ -68,7 +70,7 @@ func (a *App) saveSessionsLocked() {
 			m[k] = t.Unix()
 		}
 	}
-	b, _ := json.Marshal(m)
+	b, _ := json.Marshal(sessionStore{Cred: credTag(a.cfg), Sessions: m})
 	os.MkdirAll(configDir(), 0o700)
 	os.WriteFile(sessionsFile(), b, 0o600)
 }
@@ -85,7 +87,7 @@ func newApp(cfg *Config) *App {
 		prefix:   bp,
 		cfg:      cfg,
 		sessions: map[string]time.Time{},
-		fails:    map[string]*failInfo{},
+		limit:    limiter{m: map[string]*failInfo{}},
 		static:   http.FileServer(http.FS(sub)),
 		index:    idx,
 	}
@@ -107,6 +109,7 @@ func serve() {
 		Handler:           app,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
 		ErrorLog:          log.New(io.Discard, "", 0),
 	}
 	if cfg.BasePath == "" {
@@ -158,13 +161,22 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
+	if r.TLS != nil && a.cfg.CertFile != "" {
+		h.Set("Strict-Transport-Security", "max-age=31536000")
+	}
 	switch {
 	case sub == "/":
 		h.Set("Content-Type", "text/html; charset=utf-8")
 		h.Set("Cache-Control", "no-store")
 		w.Write(a.index)
 	case strings.HasPrefix(sub, "/static/"):
+		if strings.HasSuffix(sub, "/") || sub == "/static/vendor" { // no directory listings
+			http.NotFound(w, r)
+			return
+		}
 		h.Set("Cache-Control", "public, max-age=3600")
 		r2 := r.Clone(r.Context())
 		r2.URL.Path = strings.TrimPrefix(sub, "/static")
@@ -237,45 +249,48 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "csrf")
 		return
 	}
-	ip := clientIP(r)
-	a.mu.Lock()
-	fi := a.fails[ip]
-	if fi != nil && time.Now().Before(fi.until) {
-		a.mu.Unlock()
-		writeErr(w, 429, "locked")
-		return
-	}
-	cfg := *a.cfg
-	a.mu.Unlock()
-
+	key := limitKey(r)
+	// small body and a short deadline: this endpoint is reachable without a session
+	rc := http.NewResponseController(w)
+	rc.SetReadDeadline(time.Now().Add(10 * time.Second))
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 	var in struct{ Username, Password string }
 	if !decodeBody(w, r, &in) {
 		return
 	}
+	rc.SetReadDeadline(time.Time{})
+	if !a.limit.attempt(key) {
+		writeErr(w, 429, "locked")
+		return
+	}
+	release, ok := hashSlot(r)
+	if !ok {
+		writeErr(w, 429, "locked")
+		return
+	}
+	a.mu.RLock()
+	cfg := *a.cfg
+	a.mu.RUnlock()
 	okPass := cfg.checkPassword(in.Password)
 	okUser := subtle.ConstantTimeCompare([]byte(in.Username), []byte(cfg.Username)) == 1
+	release()
 	if !(okPass && okUser) {
-		a.mu.Lock()
-		if a.fails[ip] == nil {
-			if len(a.fails) > 2000 {
-				a.fails = map[string]*failInfo{}
-			}
-			a.fails[ip] = &failInfo{}
-		}
-		f := a.fails[ip]
-		f.count++
-		if f.count >= 5 {
-			f.count = 0
-			f.until = time.Now().Add(10 * time.Minute)
-		}
-		a.mu.Unlock()
 		time.Sleep(400 * time.Millisecond)
 		writeErr(w, 401, "invalid")
 		return
 	}
-	a.mu.Lock()
-	delete(a.fails, ip)
-	a.mu.Unlock()
+	a.limit.success(key)
+	if cfg.PassIter < pbkdfIter { // upgrade an older, weaker hash
+		a.mu.Lock()
+		if a.cfg.PassHash == cfg.PassHash {
+			a.cfg.setPassword(in.Password)
+			if err := saveConfig(a.cfg); err != nil {
+				log.Printf("cannot save upgraded password hash: %v", err)
+			}
+			a.saveSessionsLocked()
+		}
+		a.mu.Unlock()
+	}
 	a.newSession(w, r)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
@@ -283,7 +298,27 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 var unitRe = regexp.MustCompile(`^[a-zA-Z0-9@:._\-\\]+\.(service|socket|timer)$`)
 var userRe = regexp.MustCompile(`^[A-Za-z0-9_.\-]{3,32}$`)
 
+// postOnly lists the routes that change something.
+var postOnly = map[string]bool{
+	"logout": true, "account": true, "panel/restart": true, "service/action": true,
+	"fs/mkdir": true, "fs/newfile": true, "fs/rename": true, "fs/copy": true, "fs/move": true,
+	"fs/delete": true, "fs/chmod": true, "fs/write": true, "upload": true,
+	"share/create": true, "share/delete": true,
+	"term/new": true, "term/close": true, "term/input": true, "term/resize": true,
+}
+
+// foreignOrigin reports requests that the browser says come from another site, including
+// a sibling subdomain (which SameSite cookies do not stop).
+func foreignOrigin(r *http.Request) bool {
+	s := r.Header.Get("Sec-Fetch-Site")
+	return s == "cross-site" || s == "same-site"
+}
+
 func (a *App) handleAPI(w http.ResponseWriter, r *http.Request, name string) {
+	if foreignOrigin(r) {
+		writeErr(w, 403, "csrf")
+		return
+	}
 	if name == "login" {
 		a.login(w, r)
 		return
@@ -294,6 +329,10 @@ func (a *App) handleAPI(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	if r.Method != http.MethodGet && r.Header.Get("X-Requested-With") != "gordan" {
 		writeErr(w, 403, "csrf")
+		return
+	}
+	if postOnly[name] && r.Method != http.MethodPost {
+		writeErr(w, 405, "bad_request")
 		return
 	}
 	if strings.HasPrefix(name, "term/") {
@@ -373,12 +412,24 @@ func (a *App) account(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &in) {
 		return
 	}
+	key := "account " + limitKey(r)
+	if !a.limit.attempt(key) {
+		writeErr(w, 429, "locked")
+		return
+	}
+	release, ok := hashSlot(r)
+	if !ok {
+		writeErr(w, 429, "locked")
+		return
+	}
+	defer release()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.cfg.checkPassword(in.Current) {
 		writeErr(w, 401, "invalid")
 		return
 	}
+	a.limit.success(key)
 	if in.Username != "" && !userRe.MatchString(in.Username) {
 		writeErr(w, 400, "bad_user")
 		return
@@ -403,6 +454,7 @@ func (a *App) account(w http.ResponseWriter, r *http.Request) {
 	}
 	a.sessions = map[string]time.Time{}
 	a.saveSessionsLocked()
+	killAllTerms() // a root shell must not outlive a credential change
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
@@ -428,5 +480,6 @@ func (a *App) resetCredentials(user, pass string) error {
 	}
 	a.sessions = map[string]time.Time{}
 	a.saveSessionsLocked()
+	killAllTerms()
 	return nil
 }

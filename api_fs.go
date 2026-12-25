@@ -656,13 +656,24 @@ func (a *App) upload(w http.ResponseWriter, r *http.Request) {
 		if !overwrite {
 			dst = uniquePath(dst)
 		}
-		tmp := dst + ".gordan-part"
-		out, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+		// A random, exclusively created temp file: a planted symlink cannot redirect the write.
+		out, err := os.CreateTemp(dir, ".gordan-part-*")
 		if err != nil {
 			fsErr(w, err)
 			return
 		}
+		tmp := out.Name()
 		_, cerr := io.Copy(out, part)
+		mode := os.FileMode(0o644)
+		if old, err := os.Lstat(dst); err == nil && old.Mode().IsRegular() {
+			mode = old.Mode().Perm() // do not make a private file readable by others
+			if st, ok := old.Sys().(*syscall.Stat_t); ok {
+				out.Chown(int(st.Uid), int(st.Gid))
+			}
+		}
+		if e := out.Chmod(mode); cerr == nil {
+			cerr = e
+		}
 		if e := out.Close(); cerr == nil {
 			cerr = e
 		}

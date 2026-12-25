@@ -594,9 +594,14 @@ func humanBytes(n uint64) string {
 	return fmt.Sprintf("%.1f %s", f, u[i])
 }
 
+// updateScript downloads the installer completely before running it.
+func updateScript() string {
+	return fmt.Sprintf(`f=$(mktemp) && trap 'rm -f "$f"' EXIT && curl --proto '=https' -fsSL -o "$f" https://raw.githubusercontent.com/%s/main/install.sh && bash "$f"`, repoSlug)
+}
+
 // runUpdateDetached runs the installer outside the panel's own service cgroup, because the installer restarts the panel.
 func runUpdateDetached() error {
-	script := fmt.Sprintf("curl -fsSL https://raw.githubusercontent.com/%s/main/install.sh | bash", repoSlug)
+	script := updateScript()
 	if hasSystemd() {
 		if _, err := exec.LookPath("systemd-run"); err == nil {
 			return exec.Command("systemd-run", "--collect", "--quiet", "--unit=gordan-update-"+strconv.FormatInt(time.Now().Unix(), 10), "bash", "-c", script).Run()

@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 )
 
-const Version = "1.2.1"
+const Version = "1.2.2"
 
 type Config struct {
 	Port         int    `json:"port"`
@@ -30,6 +30,7 @@ type Config struct {
 	TgToken      string `json:"telegram_token,omitempty"`
 	TgAdmin      int64  `json:"telegram_admin,omitempty"`
 	TgLang       string `json:"telegram_lang,omitempty"`
+	PassIter     int    `json:"pass_iter,omitempty"` // 0 = legacy 150000
 }
 
 func configDir() string {
@@ -109,12 +110,16 @@ func pbkdf2(pass, salt []byte, iter, keyLen int) []byte {
 	return dk[:keyLen]
 }
 
-const pbkdfIter = 150000
+const (
+	pbkdfIter       = 600000
+	legacyPbkdfIter = 150000
+)
 
 func (c *Config) setPassword(p string) {
 	salt := make([]byte, 16)
 	rand.Read(salt)
 	c.Salt = hex.EncodeToString(salt)
+	c.PassIter = pbkdfIter
 	c.PassHash = hex.EncodeToString(pbkdf2([]byte(p), salt, pbkdfIter, 32))
 }
 
@@ -123,7 +128,11 @@ func (c *Config) checkPassword(p string) bool {
 	if err != nil {
 		salt = []byte{}
 	}
-	got := hex.EncodeToString(pbkdf2([]byte(p), salt, pbkdfIter, 32))
+	iter := c.PassIter
+	if iter <= 0 {
+		iter = legacyPbkdfIter
+	}
+	got := hex.EncodeToString(pbkdf2([]byte(p), salt, iter, 32))
 	return subtle.ConstantTimeCompare([]byte(got), []byte(c.PassHash)) == 1
 }
 

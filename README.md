@@ -64,7 +64,7 @@ The Overview page shows the server's public IPv4 and IPv6 address with the count
 The panel runs as **root** so it can show and change every file, and the **web terminal is a root shell**. Treat the panel login like SSH access. If you don't want the terminal, turn it off in the menu (option 6).
 
 - It listens on a random port and a random secret URL path; every other path returns 404.
-- Passwords are stored as salted PBKDF2-SHA256. Five wrong logins from one IP lock that IP for 10 minutes. Sessions use HttpOnly, SameSite=Strict cookies.
+- Passwords are stored as salted PBKDF2-SHA256. Five wrong logins from one IP lock that IP for 10 minutes (behind a reverse proxy all visitors share one IP). Changing or resetting the login signs out every session and closes web terminals. Sessions use HttpOnly, SameSite=Strict cookies.
 - HTTPS is on by default with a **self-signed certificate**, so the browser shows a warning the first time. For a trusted certificate use menu option 5 (SSL) and point it at your own certificate files, or put the panel behind a reverse proxy.
 - **Behind a reverse proxy or a hosting panel that already gives you an HTTPS domain** (Instabox, nginx, Cloudflare, ...): run `gordan-manage`, choose **5 (SSL)** and then **3 (Plain HTTP)**, and open the panel through the provider's HTTPS domain. Otherwise the proxy and the panel keep redirecting each other.
 - Plain HTTP can be enabled from the menu but sends your password in clear text. Do not use it on the internet.

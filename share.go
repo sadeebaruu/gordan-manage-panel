@@ -18,6 +18,7 @@ type Share struct {
 	Expires int64  `json:"expires"` // unix seconds, 0 = never
 	MaxDL   int    `json:"max_dl"`  // 0 = unlimited
 	Count   int    `json:"count"`
+	Real    string `json:"real,omitempty"` // symlink-free target fixed at creation
 }
 
 var (
@@ -38,6 +39,9 @@ func loadShares() {
 	}
 	shMu.Lock()
 	for _, s := range l {
+		if s.Real == "" {
+			s.Real, _ = filepath.EvalSymlinks(s.Path)
+		}
 		shares[s.Token] = s
 	}
 	shMu.Unlock()
@@ -58,6 +62,23 @@ func (s *Share) dead() bool {
 	return (s.Expires > 0 && time.Now().Unix() > s.Expires) || (s.MaxDL > 0 && s.Count >= s.MaxDL)
 }
 
+// within reports whether p is dir or lies inside it.
+func within(p, dir string) bool {
+	return p == dir || strings.HasPrefix(p, strings.TrimSuffix(dir, "/")+"/")
+}
+
+// shareable rejects targets that would publish the panel's own secrets or kernel filesystems.
+func shareable(real string) bool {
+	conf, err := filepath.EvalSymlinks(configDir())
+	if err != nil {
+		conf = filepath.Clean(configDir())
+	}
+	if within(real, conf) || within(conf, real) {
+		return false
+	}
+	return !within(real, "/proc") && !within(real, "/sys") && !within(real, "/dev")
+}
+
 func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Path  string
@@ -72,11 +93,20 @@ func (a *App) shareCreate(w http.ResponseWriter, r *http.Request) {
 		badPath(w)
 		return
 	}
-	if _, err := os.Stat(p); err != nil {
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
 		fsErr(w, err)
 		return
 	}
-	s := &Share{Token: randStr(24), Path: p, Created: time.Now().Unix(), MaxDL: in.Max}
+	if !shareable(real) {
+		writeErr(w, 403, "protected")
+		return
+	}
+	if in.Hours < 0 || in.Hours > 87600 || in.Max < 0 {
+		writeErr(w, 400, "bad_request")
+		return
+	}
+	s := &Share{Token: randStr(24), Path: p, Real: real, Created: time.Now().Unix(), MaxDL: in.Max}
 	if in.Hours > 0 {
 		s.Expires = time.Now().Add(time.Duration(in.Hours) * time.Hour).Unix()
 	}
@@ -125,6 +155,10 @@ func (a *App) shareDelete(w http.ResponseWriter, r *http.Request) {
 
 // public: /s/<token>/<name>
 func (a *App) handleShare(w http.ResponseWriter, r *http.Request, sub string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.NotFound(w, r)
+		return
+	}
 	parts := strings.SplitN(strings.TrimPrefix(sub, "/s/"), "/", 2)
 	shMu.Lock()
 	s := shares[parts[0]]
@@ -133,22 +167,36 @@ func (a *App) handleShare(w http.ResponseWriter, r *http.Request, sub string) {
 		http.NotFound(w, r)
 		return
 	}
+	// The path must still lead to the same place: swapping it for a symlink gets nothing.
+	real, err := filepath.EvalSymlinks(s.Path)
+	if err != nil || real != s.Real || !shareable(real) {
+		shMu.Unlock()
+		http.NotFound(w, r)
+		return
+	}
+	st, err := os.Stat(real)
+	if err != nil {
+		shMu.Unlock()
+		http.NotFound(w, r)
+		return
+	}
+	if s.MaxDL > 0 {
+		// Limited links are always served whole, so ranges cannot get around the count.
+		for _, h := range []string{"Range", "If-Range", "If-Modified-Since", "If-None-Match"} {
+			r.Header.Del(h)
+		}
+	}
 	rg := r.Header.Get("Range")
-	if rg == "" || strings.HasPrefix(rg, "bytes=0-") {
+	if r.Method == http.MethodGet && (rg == "" || strings.HasPrefix(rg, "bytes=0-")) {
 		s.Count++
 		saveSharesLocked()
 	}
 	path := s.Path
 	shMu.Unlock()
-	st, err := os.Stat(path)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
 	w.Header().Set("Cache-Control", "no-store")
 	if st.IsDir() {
-		streamZip(w, zipName([]string{path}), []string{path})
+		streamZip(w, zipName([]string{path}), []string{real})
 		return
 	}
-	serveFile(w, r, path, false)
+	serveFile(w, r, real, false)
 }

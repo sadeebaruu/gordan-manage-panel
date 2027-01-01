@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const BP = document.querySelector('meta[name=bp]').content;
-const UI_VERSION = '1.2.2';
+const UI_VERSION = '1.8.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -271,22 +271,45 @@ function showLogin(msg = '') {
   $('#lf').u.focus();
 }
 
+const GROUPS = [['Home', 'خانه', ['overview', 'monitor']], ['Server', 'سرور', ['files', 'services', 'tools', 'config', 'terminal']], ['Operations', 'عملیات', ['deploy', 'backup', 'logs']], ['Panel', 'پنل', ['links', 'settings']]];
+const ICO = { overview: 'gauge', monitor: 'pulse', files: 'folder', services: 'server', tools: 'tool', config: 'edit', terminal: 'term', deploy: 'upload', backup: 'archive', logs: 'logs', links: 'link', settings: 'gear' };
+const MAIN_TABS = ['overview', 'files', 'services', 'terminal'];
+const navItem = (k, cls) => `<button type="button" class="${cls}" data-v="${k}">${ic(ICO[k])}<span>${esc(t('nav_' + k))}</span></button>`;
+function groupsHtml(cls, wrap) {
+  const allowed = navList().map(x => x[0]);
+  return GROUPS.map(([en, fa, keys]) => `<div class="navgroup">${lang === 'fa' ? fa : en}</div><div class="${wrap}">${keys.filter(k => allowed.includes(k)).map(k => navItem(k, cls)).join('')}</div>`).join('');
+}
+function bindNav(root) { $$('[data-v]', root).forEach(b => b.addEventListener('click', () => { closeSheet(); setView(b.dataset.v); })); }
+function closeSheet() { const el = $('#sheet'); if (el) el.remove(); }
+function openSheet() {
+  closeSheet();
+  const el = document.createElement('div');
+  el.id = 'sheet'; el.className = 'sheet';
+  el.innerHTML = `<div role="dialog" aria-modal="true">${groupsHtml('tile', 'quick')}<button type="button" class="btn" id="lo2">${ic('logout')} ${esc(t('logout'))}</button></div>`;
+  el.addEventListener('click', e => { if (e.target === el) closeSheet(); });
+  $('#app').appendChild(el);
+  bindNav(el);
+  $('#lo2').onclick = logout;
+}
 function renderShell() {
-  const items = navList().map(([k, i]) => `<button class="navbtn" data-v="${k}">${ic(i)}<span>${esc(t('nav_' + k))}</span></button>`).join('');
-  const tabs = navList().map(([k, i]) => `<button data-v="${k}">${ic(i)}<span>${esc(t('nav_' + k))}</span></button>`).join('');
-  $('#app').innerHTML = `<div class="shell"><aside class="rail"><div class="brand"><span class="logo">${ic('logo')}</span><span>Gordan</span></div>${items}
+  const allowed = navList().map(x => x[0]);
+  const tabs = MAIN_TABS.filter(k => allowed.includes(k)).map(k => navItem(k, '')).join('');
+  $('#app').innerHTML = `<div class="shell"><aside class="rail"><div class="brand"><span class="logo">${ic('logo')}</span><span>Gordan</span></div>${groupsHtml('navbtn', 'navwrap')}
   <div class="rail-foot"><b>${esc(S.user || '')}</b><button class="btn ghost sm" id="lo" title="${esc(t('logout'))}">${ic('logout')}</button></div></aside>
-  <main id="main"></main></div><nav class="tabbar" aria-label="Main">${tabs}</nav><div class="uploads" id="uploads"></div>`;
-  $$('[data-v]').forEach(b => b.addEventListener('click', () => setView(b.dataset.v)));
+  <main id="main"></main></div><nav class="tabbar" aria-label="Main">${tabs}<button type="button" id="more">${ic('more')}<span>${lang === 'fa' ? 'بیشتر' : 'More'}</span></button></nav><div class="uploads" id="uploads"></div>`;
+  bindNav($('#app'));
+  $('#more').onclick = openSheet;
   $('#lo').onclick = logout;
 }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 async function logout() { try { await api('logout', { json: {} }); } catch {} showLogin(); }
 
 function setView(v) {
   stopTimer();
   S.view = v; PR.view = v; savePrefs();
   $$('[data-v]').forEach(b => b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'));
-  ({ files: viewFiles, overview: viewOverview, services: viewServices, terminal: viewTerminal, links: viewLinks, settings: viewSettings })[v]();
+  ({ logs: viewLogs, backup: viewBackup, deploy: viewDeploy, config: viewConfig, tools: viewTools, monitor: viewMonitor, files: viewFiles, overview: viewOverview, services: viewServices, terminal: viewTerminal, links: viewLinks, settings: viewSettings })[v]();
+  if ($('#more')) $('#more').setAttribute('aria-current', MAIN_TABS.includes(v) ? 'false' : 'page');
   window.scrollTo(0, 0);
 }
 const head = (title, extra = '') => `<div class="pagehead"><h1>${esc(title)}</h1>${extra}</div>`;
@@ -530,7 +553,8 @@ async function runUploads() {
 
 /* ------------------------------------------------------------ overview */
 function viewOverview() {
-  $('#main').innerHTML = `${head(t('nav_overview'))}<div class="grid" id="ov"><div class="card wide" id="ipcard"></div><div id="ovrest" class="contents"></div></div>`;
+  $('#main').innerHTML = `${head(t('nav_overview'))}<div class="quick">${['files', 'services', 'terminal', 'monitor', 'deploy', 'backup', 'logs'].filter(k => navList().some(x => x[0] === k)).map(k => navItem(k, 'tile')).join('')}</div><div class="grid" id="ov"><div class="card wide" id="ipcard"></div><div id="ovrest" class="contents"></div></div>`;
+  bindNav($('#main'));
   loadIP(false);
   const tick = async () => {
     if (document.hidden || S.view !== 'overview') return;
@@ -911,8 +935,231 @@ async function boot() {
     if (s.version !== UI_VERSION) setTimeout(() => toast(t('ui_stale', UI_VERSION, s.version), true), 800);
   } catch (e) { if (e.status !== 401) showLogin(t('err_net')); return; }
   renderShell();
-  setView(navList().map(x => x[0]).includes(PR.view) ? PR.view : 'files');
+  setView(navList().map(x => x[0]).includes(PR.view) ? PR.view : 'overview');
 }
 document.addEventListener('visibilitychange', () => {});
 boot();
+/* ------------------------------------------------------------ monitoring */
+Object.assign(I.en, { nav_monitor: 'Monitor', m_cpu: 'CPU', m_mem: 'Memory', m_rx: 'Download', m_tx: 'Upload', m_hour: 'Last hour', m_load: 'Load average', m_ports: 'Listening ports', m_pub: 'public', m_loc: 'local only', m_proc: 'Top processes', m_disk: 'Disks', m_high: 'High usage: {0}', m_wait: 'Collecting data…' });
+Object.assign(I.fa, { nav_monitor: 'مانیتورینگ', m_cpu: 'پردازنده', m_mem: 'حافظه', m_rx: 'دریافت', m_tx: 'ارسال', m_hour: 'یک ساعت اخیر', m_load: 'بار سیستم', m_ports: 'پورت‌های باز', m_pub: 'عمومی', m_loc: 'فقط داخلی', m_proc: 'پردازش‌های پرمصرف', m_disk: 'دیسک‌ها', m_high: 'مصرف بالا: {0}', m_wait: 'در حال جمع‌آوری داده…' });
+NAV.splice(2, 0, ['monitor', 'gauge']);
+
+function chart(title, data, max, label) {
+  const top = max || Math.max(1, ...data);
+  const pts = data.map((v, i) => `${(i / Math.max(1, data.length - 1) * 300).toFixed(1)},${(78 - Math.min(v / top, 1) * 74).toFixed(1)}`).join(' ');
+  const now = data.length ? label(data[data.length - 1]) : '…';
+  return `<div class="card"><div style="display:flex;justify-content:space-between"><b>${esc(title)}</b><bdi>${esc(now)}</bdi></div>
+  <svg viewBox="0 0 300 80" preserveAspectRatio="none" style="width:100%;height:90px" dir="ltr" role="img" aria-label="${esc(title + ' ' + now)}"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><small>${esc(t('m_hour'))}</small></div>`;
+}
+
+function viewMonitor() {
+  $('#main').innerHTML = `${head(t('nav_monitor'))}<div class="grid" id="mon">${esc(t('m_wait'))}</div>`;
+  const row = (a, b) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><bdi>${esc(a)}</bdi><bdi>${esc(b)}</bdi></div>`;
+  const card = (title, body) => `<div class="card"><b>${esc(title)}</b>${body}</div>`;
+  const pct = v => v.toFixed(0) + '%', rate = v => fmtBytes(v) + '/s';
+  const tick = async () => {
+    if (document.hidden || S.view !== 'monitor') return;
+    let d; try { d = await api('monitor'); } catch { return; }
+    const box = $('#mon'); if (!box || S.view !== 'monitor') return;
+    const h = d.history || [], col = k => h.map(p => p[k]), last = h[h.length - 1] || {};
+    const disks = (d.disks || []).map(x => ({ name: x.mount, p: x.total ? 100 * x.used / x.total : 0, x }));
+    const high = [last.cpu > 90 && t('m_cpu'), last.mem > 90 && t('m_mem'), ...disks.filter(x => x.p > 90).map(x => x.name)].filter(Boolean);
+    box.innerHTML = (high.length ? `<div class="card wide err-line" role="alert">⚠ ${esc(t('m_high', high.join(', ')))}</div>` : '')
+      + chart(t('m_cpu'), col('cpu'), 100, pct) + chart(t('m_mem'), col('mem'), 100, pct)
+      + chart(t('m_rx'), col('rx'), 0, rate) + chart(t('m_tx'), col('tx'), 0, rate)
+      + card(t('m_disk'), disks.map(x => row(x.name, `${pct(x.p)} · ${fmtBytes(x.x.used)} / ${fmtBytes(x.x.total)}`)).join(''))
+      + card(t('m_proc'), row(t('m_load'), d.load.split(' ').slice(0, 3).join('  ')) + (d.procs || []).map(p => row(`${p.name} (${p.pid})`, fmtBytes(p.rss))).join(''))
+      + card(t('m_ports'), d.ports.map(p => row(p.port, t(p.public ? 'm_pub' : 'm_loc'))).join(''));
+  };
+  tick(); S.timer = setInterval(tick, 5000);
+}
+/* ------------------------------------------------------------ tools */
+Object.assign(I.en, { nav_tools: 'Tools' });
+Object.assign(I.fa, { nav_tools: 'ابزارها' });
+NAV.splice(3, 0, ['tools', 'gear']);
+
+async function viewTools() {
+  const L = (en, fa) => lang === 'fa' ? fa : en;
+  const names = { Services: 'سرویس‌ها', Containers: 'کانتینرها', Network: 'شبکه', Storage: 'ذخیره‌سازی', Logs: 'لاگ‌ها' };
+  let d; try { d = await api('tool/list'); } catch { return; }
+  if (S.view !== 'tools') return;
+  const groups = [...new Set(d.tools.map(x => x.group))];
+  const card = g => {
+    const list = d.tools.filter(x => x.group === g);
+    const missing = [...new Set(list.filter(x => !d.have[x.need]).map(x => x.need))];
+    return `<div class="card"><b>${esc(L(g, names[g]))}</b><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">`
+      + list.filter(x => d.have[x.need]).map(x => `<button class="btn sm" data-run="${x.id}">${esc(L(x.en, x.fa))}</button>`).join('')
+      + missing.map(n => d.can[n] ? `<button class="btn sm primary" data-need="${n}">${esc(L('Install ', 'نصب ') + n)}</button>` : `<small>${esc(n + L(': not available on this server', ': روی این سرور در دسترس نیست'))}</small>`).join('')
+      + '</div></div>';
+  };
+  $('#main').innerHTML = `${head(t('nav_tools'))}<div class="grid">${groups.map(card).join('')}<pre class="card wide" id="tout" dir="ltr" style="overflow:auto;max-height:60vh"></pre></div>`;
+  const out = s => { const el = $('#tout'); if (el) { el.textContent = s; el.scrollIntoView({ block: 'nearest' }); } };
+  if (d.job.out) out(d.job.out);
+  if (d.job.running) {
+    out(L('Installing ', 'در حال نصب ') + d.job.need + ' …');
+    S.timer = setInterval(async () => { try { if (!(await api('tool/list')).job.running && S.view === 'tools') setView('tools'); } catch {} }, 3000);
+  }
+  $$('[data-need]').forEach(b => b.onclick = async () => {
+    if (!confirm(L('Install on this server: ', 'روی سرور نصب شود: ') + b.dataset.need)) return;
+    try { await api('tool/install', { json: { need: b.dataset.need } }); setView('tools'); } catch (e) { out(e.message); }
+  });
+  $$('[data-run]').forEach(b => b.onclick = async () => {
+    const x = d.tools.find(y => y.id === b.dataset.run);
+    let arg = '';
+    if (x.arg) { arg = (prompt(`${L(x.en, x.fa)} — ${x.arg}`) || '').trim(); if (!arg) return; }
+    if (x.write && !confirm(`${L(x.en, x.fa)}: ${arg}?`)) return;
+    out('…');
+    try { out((await api('tool/run', { json: { id: x.id, arg } })).out || '✓'); } catch (e) { out(e.message); }
+  });
+}
+/* ------------------------------------------------------------ config editor */
+Object.assign(I.en, { nav_config: 'Config' });
+Object.assign(I.fa, { nav_config: 'کانفیگ' });
+NAV.splice(4, 0, ['config', 'file']);
+
+function lineDiff(a, b) {
+  const x = a.split('\n'), y = b.split('\n');
+  let s = 0, e = 0;
+  while (s < x.length && s < y.length && x[s] === y[s]) s++;
+  while (e < x.length - s && e < y.length - s && x[x.length - 1 - e] === y[y.length - 1 - e]) e++;
+  const p = x.slice(s, x.length - e), q = y.slice(s, y.length - e), out = [];
+  if (p.length * q.length > 4e6) return [...p.map(l => '- ' + l), ...q.map(l => '+ ' + l)];
+  const m = Array.from({ length: p.length + 1 }, () => new Uint32Array(q.length + 1));
+  for (let i = p.length - 1; i >= 0; i--) for (let j = q.length - 1; j >= 0; j--) m[i][j] = p[i] === q[j] ? m[i + 1][j + 1] + 1 : Math.max(m[i + 1][j], m[i][j + 1]);
+  for (let i = 0, j = 0; i < p.length || j < q.length;) {
+    if (i < p.length && j < q.length && p[i] === q[j]) { i++; j++; }
+    else if (i < p.length && (j >= q.length || m[i + 1][j] >= m[i][j + 1])) out.push(`- ${s + i + 1}: ${p[i++]}`);
+    else out.push(`+ ${s + j + 1}: ${q[j++]}`);
+  }
+  return out;
+}
+
+async function viewConfig() {
+  const L = (en, fa) => lang === 'fa' ? fa : en;
+  let d; try { d = await api('conf/list'); } catch { return; }
+  if (S.view !== 'config') return;
+  $('#main').innerHTML = `${head(t('nav_config'))}<div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px">
+  <input type="text" id="cpath" list="cfiles" dir="ltr" style="flex:1;min-width:200px" placeholder="/etc/…"><datalist id="cfiles">${d.files.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+  <button class="btn primary" id="copen">${L('Open', 'باز کردن')}</button></div>
+  <div id="cbox" hidden><textarea id="ctext" dir="ltr" spellcheck="false" wrap="off" style="width:100%;height:50vh;margin:10px 0;font-family:monospace"></textarea>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" id="cdiff">${L('Show changes', 'نمایش تغییرات')}</button><button class="btn primary" id="csave">${L('Check and save', 'بررسی و ذخیره')}</button><button class="btn" id="capply" hidden>${L('Apply to service', 'اعمال روی سرویس')}</button><select id="cver"></select></div></div>
+  <pre id="cout" dir="ltr" style="overflow:auto;max-height:40vh"></pre></div>`;
+  let path = '', orig = '', base = '';
+  const say = s => { $('#cout').textContent = s; };
+  const call = async (p, body) => { try { const r = await api(p, { json: body }); if (!r.ok) say(r.out); return r.ok ? r : null; } catch (e) { say(e.message); return null; } };
+  const changes = () => {
+    const rows = lineDiff(orig, $('#ctext').value);
+    $('#cout').innerHTML = rows.length ? rows.map(l => `<div style="color:${l[0] === '+' ? '#1a8f4c' : '#c0392b'}">${esc(l)}</div>`).join('') : esc(L('No changes', 'بدون تغییر'));
+    return rows.length;
+  };
+  const open = async p => {
+    const r = await call('conf/open', { path: p });
+    if (!r || S.view !== 'config') return;
+    path = p; base = r.base; $('#ctext').value = r.content; orig = $('#ctext').value; $('#cbox').hidden = false; $('#capply').hidden = true; say('');
+    $('#cver').innerHTML = `<option value="">${L('Restore a version…', 'بازگردانی نسخه…')}</option>` + r.versions.map(v => `<option value="${v}">${esc(new Date(Number(v.slice(0, -6))).toLocaleString(lang))}</option>`).join('');
+  };
+  $('#copen').onclick = () => open($('#cpath').value.trim());
+  $('#cdiff').onclick = changes;
+  $('#cver').onchange = async e => {
+    if (!e.target.value) return;
+    const r = await call('conf/open', { path, version: e.target.value });
+    if (r) { $('#ctext').value = r.content; changes(); }
+  };
+  $('#csave').onclick = async () => {
+    if (!changes() || !confirm(L('Save these changes?', 'این تغییرات ذخیره شود؟'))) return;
+    const r = await call('conf/save', { path, base, content: $('#ctext').value });
+    if (!r) return;
+    await open(path);
+    say((r.checked ? L('Saved and checked ✓', 'بررسی و ذخیره شد ✓') : L('Saved (no checker for this file)', 'ذخیره شد (بررسی‌کننده‌ای برای این فایل نیست)')) + '\n' + r.out);
+    $('#capply').hidden = !['nginx', 'ssh', 'systemd'].includes(r.kind);
+  };
+  $('#capply').onclick = async () => { const r = await call('conf/apply', { path }); if (r) say('✓ ' + r.out); };
+}
+/* ------------------------------------------------------------ deployment */
+Object.assign(I.en, { nav_deploy: 'Deploy' });
+Object.assign(I.fa, { nav_deploy: 'استقرار' });
+NAV.splice(5, 0, ['deploy', 'link']);
+
+async function viewDeploy() {
+  const L = (en, fa) => lang === 'fa' ? fa : en;
+  let d; try { d = await api('deploy/list'); } catch { return; }
+  if (S.view !== 'deploy') return;
+  const fields = [['name', L('Name (a-z, 0-9, -)', 'نام (انگلیسی کوچک)')], ['repo', L('Repository URL', 'آدرس مخزن')], ['branch', L('Branch', 'شاخه')], ['build', L('Build command (optional)', 'دستور Build (اختیاری)')], ['test', L('Test command (optional)', 'دستور تست (اختیاری)')], ['deploy', L('Deploy command, e.g. systemctl restart app', 'دستور Deploy، مثلاً systemctl restart app')]];
+  const cards = d.projects.sort((a, b) => a.p.name.localeCompare(b.p.name)).map(x => `<div class="card"><b>${esc(x.p.name)}</b><p><small dir="ltr">${esc(x.p.repo)} @ ${esc(x.p.branch)}<br>${esc(x.path)}</small></p><div style="display:flex;flex-wrap:wrap;gap:8px">
+    <button class="btn sm primary" data-go="${x.p.name}">${L('Deploy new version', 'استقرار نسخه جدید')}</button><button class="btn sm" data-edit="${x.p.name}">${L('Edit', 'ویرایش')}</button><button class="btn sm" data-del="${x.p.name}">${L('Delete', 'حذف')}</button>
+    <select data-back="${x.p.name}"><option value="">${L('Roll back to…', 'برگشت به…')}</option>${x.releases.filter(r => r !== x.current).map(r => `<option value="${r}">${esc(new Date(r * 1000).toLocaleString(lang))}</option>`).join('')}</select></div></div>`).join('');
+  const top = d.off ? `<div class="card wide">${L('Deployment is off because the web terminal is disabled.', 'چون ترمینال وب خاموش است، استقرار هم خاموش است.')}</div>`
+    : !d.git ? `<div class="card wide"><button class="btn primary" id="dgit">${L('Install git', 'نصب git')}</button></div>` : '';
+  $('#main').innerHTML = `${head(t('nav_deploy'))}<div class="grid">${top}${cards}<form class="card wide" id="dform"><b>${L('Add or edit project', 'افزودن یا ویرایش پروژه')}</b>
+    ${fields.map(([k, label]) => `<label class="f">${esc(label)}<input type="text" name="f_${k}" dir="ltr" value="${k === 'branch' ? 'main' : ''}" ${['name', 'repo', 'branch'].includes(k) ? 'required' : ''}></label>`).join('')}
+    <button class="btn primary">${L('Save project', 'ذخیره پروژه')}</button></form><pre class="card wide" id="dlog" dir="ltr" style="overflow:auto;max-height:50vh"></pre></div>`;
+  const log = j => { const el = $('#dlog'); if (el) { el.textContent = j.log ? `[${j.name}]\n${j.log}` : ''; el.scrollTop = el.scrollHeight; } };
+  log(d.job);
+  const post = async (p, body) => { try { await api(p, { json: body }); setView('deploy'); } catch (e) { $('#dlog').textContent = e.message; } };
+  if (d.job.running) S.timer = setInterval(async () => { try { const n = await api('deploy/list'); if (S.view !== 'deploy') return; log(n.job); if (!n.job.running) setView('deploy'); } catch {} }, 2000);
+  if ($('#dgit')) $('#dgit').onclick = async () => { try { await api('tool/install', { json: { need: 'git' } }); setView('tools'); } catch (e) { $('#dlog').textContent = e.message; } };
+  $('#dform').onsubmit = e => { e.preventDefault(); post('deploy/save', Object.fromEntries(fields.map(([k]) => [k, e.target.elements['f_' + k].value.trim()]))); };
+  $$('[data-go]').forEach(b => b.onclick = () => { if (confirm(L('Deploy ', 'استقرار ') + b.dataset.go + '?')) post('deploy/run', { name: b.dataset.go }); });
+  $$('[data-back]').forEach(s => s.onchange = () => { if (s.value && confirm(L('Roll back?', 'برگشت انجام شود؟'))) post('deploy/run', { name: s.dataset.back, release: s.value }); });
+  $$('[data-del]').forEach(b => b.onclick = () => { if (confirm(L('Delete ', 'حذف ') + b.dataset.del + '?')) post('deploy/delete', { name: b.dataset.del }); });
+  $$('[data-edit]').forEach(b => b.onclick = () => { const p = d.projects.find(x => x.p.name === b.dataset.edit).p; fields.forEach(([k]) => { $('#dform').elements['f_' + k].value = p[k]; }); $('#dform').scrollIntoView(); });
+}
+/* ------------------------------------------------------------ logs and backup */
+Object.assign(I.en, { nav_logs: 'Logs', nav_backup: 'Backup' });
+Object.assign(I.fa, { nav_logs: 'لاگ‌ها', nav_backup: 'پشتیبان' });
+NAV.splice(6, 0, ['logs', 'file'], ['backup', 'folder']);
+
+function viewLogs() {
+  const L = (en, fa) => lang === 'fa' ? fa : en;
+  $('#main').innerHTML = `${head(t('nav_logs'))}<div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+  <input type="text" id="lu" dir="ltr" placeholder="${L('service, e.g. nginx.service', 'سرویس، مثلاً nginx.service')}"><input type="text" id="lq" placeholder="${L('Search', 'جست‌وجو')}">
+  <select id="ls"><option value="hour">${L('Last hour', 'یک ساعت اخیر')}</option><option value="today">${L('Today', 'امروز')}</option><option value="week">${L('7 days', '۷ روز')}</option></select>
+  <label><input type="checkbox" id="le2"> ${L('Errors only', 'فقط خطاها')}</label><label><input type="checkbox" id="ll"> ${L('Live', 'زنده')}</label>
+  <button class="btn primary" id="lgo">${L('Show', 'نمایش')}</button><button class="btn" id="lex">${L('Export', 'خروجی فایل')}</button></div>
+  <pre id="lout" dir="ltr" style="overflow:auto;height:60vh"></pre></div>`;
+  let busy = false;
+  const load = async () => {
+    const el = $('#lout'); if (!el || busy) return;
+    busy = true;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    try {
+      const r = await api('logs', { json: { unit: $('#lu').value.trim(), q: $('#lq').value, since: $('#ls').value, errors: $('#le2').checked } });
+      el.textContent = r.out || L('Nothing found', 'چیزی پیدا نشد');
+      if (bottom) el.scrollTop = el.scrollHeight;
+    } catch (e) { el.textContent = e.message; }
+    busy = false;
+  };
+  $('#lgo').onclick = load;
+  S.timer = setInterval(() => { if (!document.hidden && S.view === 'logs' && $('#ll').checked) load(); }, 3000);
+  $('#lex').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([$('#lout').textContent], { type: 'text/plain' }));
+    a.download = 'gordan-log.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  load();
+}
+
+async function viewBackup() {
+  const L = (en, fa) => lang === 'fa' ? fa : en;
+  let d; try { d = await api('backup/list'); } catch { return; }
+  if (S.view !== 'backup') return;
+  const rows = d.list.sort((a, b) => b.time - a.time).map((x, i) => `<div class="card wide"><bdi>${esc(x.src)}</bdi><p><small>${esc(new Date(x.time * 1000).toLocaleString(lang))} · ${fmtBytes(x.size)}</small></p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn sm primary" data-r="${i}">${L('Restore', 'بازیابی')}</button><a class="btn sm" href="${BP}/api/download?path=${encodeURIComponent(x.path)}">${L('Download', 'دانلود')}</a><button class="btn sm" data-d="${i}">${L('Delete', 'حذف')}</button></div></div>`).join('');
+  $('#main').innerHTML = `${head(t('nav_backup'))}<div class="grid"><form class="card wide" id="bf"><label class="f">${L('File or folder to back up', 'فایل یا پوشه برای پشتیبان‌گیری')}<input type="text" name="p" dir="ltr" placeholder="/var/www" required></label>
+  <button class="btn primary" ${d.running ? 'disabled' : ''}>${d.running ? L('Working…', 'در حال انجام…') : L('Create backup', 'ساخت پشتیبان')}</button><p id="bm" dir="auto">${esc(d.msg)}</p></form>${rows}</div>`;
+  const post = async (p, body) => { try { await api(p, { json: body }); setView('backup'); } catch (e) { $('#bm').textContent = e.message; } };
+  $('#bf').onsubmit = e => { e.preventDefault(); post('backup/create', { path: e.target.elements.p.value.trim() }); };
+  $$('[data-d]').forEach(b => b.onclick = () => { if (confirm(L('Delete this backup?', 'این پشتیبان حذف شود؟'))) post('backup/delete', { name: d.list[b.dataset.d].name }); });
+  $$('[data-r]').forEach(b => b.onclick = () => {
+    const x = d.list[b.dataset.r];
+    const dest = prompt(L('Restore into which folder? Leave empty for the original place. Files with the same name are overwritten.', 'در کدام پوشه بازیابی شود؟ خالی = محل اصلی. فایل‌های هم‌نام بازنویسی می‌شوند.'), '');
+    if (dest !== null) post('backup/restore', { name: x.name, dest });
+  });
+  if (d.running) S.timer = setInterval(async () => { try { if (!(await api('backup/list')).running && S.view === 'backup') setView('backup'); } catch {} }, 2000);
+}
+Object.assign(ICONS, {
+  pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  tool: '<path d="M14 6a4 4 0 0 0 5 5l-9 9a2.8 2.8 0 0 1-4-4l9-9zM14 6l3-3a4 4 0 0 1 4 5l-2 3"/>',
+  more: '<path d="M4 6h16M4 12h16M4 18h16"/>'
+});
 })();

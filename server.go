@@ -102,6 +102,7 @@ func serve() {
 	}
 	app := newApp(cfg)
 	startSampler()
+	startHistory()
 	loadShares()
 	startTelegram(app)
 	srv := &http.Server{
@@ -360,6 +361,24 @@ func (a *App) handleAPI(w http.ResponseWriter, r *http.Request, name string) {
 		writeJSON(w, 200, map[string]any{"ok": true})
 	case "account":
 		a.account(w, r)
+	case "deploy/list", "deploy/save", "deploy/delete", "deploy/run":
+		a.deploy(w, r, name)
+	case "backup/list", "backup/create", "backup/restore", "backup/delete":
+		a.backup(w, r, name)
+	case "logs":
+		logQuery(w, r)
+	case "conf/list":
+		confList(w)
+	case "conf/open", "conf/save", "conf/apply":
+		a.confRoute(w, r, name)
+	case "tool/list":
+		toolList(w)
+	case "tool/run":
+		toolRun(w, r)
+	case "tool/install":
+		toolInstall(w, r)
+	case "monitor":
+		writeJSON(w, 200, monitorInfo())
 	case "sys":
 		writeJSON(w, 200, sysInfo())
 	case "ip":
